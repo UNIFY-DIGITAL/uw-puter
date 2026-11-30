@@ -1,3 +1,4 @@
+// Modified by Unify Works, 2026-11 (see MODIFICATIONS.md).
 /**
  * Shape of every payload emitted on the event bus, keyed by event name.
  *
@@ -22,6 +23,7 @@ import type {
 import { Actor } from '../../core';
 import type { UsageInput } from '../../services/metering/types';
 import { FSEntry } from '../../stores/fs/FSEntry';
+import type { PublishValidateEvent } from '../../util/publishGate.js';
 
 // GUI write events spread an entry plus per-event metadata into `response`.
 // The exact field set varies by emit site (FSController / LegacyFSController /
@@ -138,6 +140,8 @@ export type EventMap = {
     // ---- Apps ----
     /** Awaited before lookup; listeners may mutate or replace appNames. */
     'app.recommended': { appNames: string[] };
+    // Unify Works modification (see MODIFICATIONS.md): util/publishGate.
+    'publish.validate': PublishValidateEvent;
     'app.changed': {
         app_uid: string;
         action: string;
