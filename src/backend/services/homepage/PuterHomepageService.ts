@@ -377,6 +377,7 @@ export class PuterHomepageService extends PuterService {
 <head>
     <title>${e(title)}</title>
     ${SESSION_GATE}
+    ${originGlobals(guiParams)}
     ${event.prependHeadContent}
 
     <link rel="preload" href="${guiBundle}" as="script" />
@@ -531,4 +532,18 @@ export class PuterHomepageService extends PuterService {
         if (!/\.(png|jpg|jpeg|gif|webp)$/i.test(raw)) return fallback;
         return raw;
     }
+}
+
+/**
+ * The SDK's servers, before it loads: puter.js reads PUTER_API_ORIGIN and
+ * PUTER_ORIGIN ahead of its built-in puter.com, so a self-hosted desktop's SDK
+ * never reaches puter.com, not even while the desktop is still starting.
+ */
+function originGlobals(guiParams: Record<string, unknown>): string {
+    const json = (v: unknown) =>
+        JSON.stringify(String(v)).replace(/</g, '\\u003c');
+    const api = guiParams.api_origin;
+    const gui = guiParams.gui_origin;
+    if (!api) return '';
+    return `<script>window.PUTER_API_ORIGIN=${json(api)};${gui ? `window.PUTER_ORIGIN=${json(gui)};` : ''}</script>`;
 }
