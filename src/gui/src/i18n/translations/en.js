@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2024-present Puter Technologies Inc.
+ * Modified by Unify Works, 2026-11 (see MODIFICATIONS.md).
  *
  * This file is part of Puter.
  *
@@ -23,6 +24,13 @@ const en = {
     code: 'en',
     dictionary: {
         about: 'About',
+        about_licences: 'About and licences',
+        about_modified_notice: 'This software is a modified version of Puter software and is not endorsed by Puter Technologies Inc.',
+        about_licence_notice: 'It is free software under the GNU Affero General Public License, version 3, and comes with no warranty.',
+        about_source_notice: 'Its source code, with all of our changes:',
+        about_source: 'Source code',
+        about_licence_text: 'Licence',
+        open_source_on_github: 'Open source on GitHub',
         account: 'Account',
         account_password: 'Verify Account Password',
         access_granted_to: 'Access Granted To',
