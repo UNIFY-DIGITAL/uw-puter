@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2024-present Puter Technologies Inc.
+ * Modified by Unify Works, 2026-11 (see MODIFICATIONS.md).
  *
  * This file is part of Puter.
  *
@@ -27,6 +28,7 @@ import ensure_can_publish from './ensureCanPublish.js';
 import open_item from './openItem.js';
 import openWithAI from './openWithAI.js';
 import launch_app from './launchApp.js';
+import { developerAppName } from './developerApp.js';
 import path from '../lib/path.js';
 import { isWeblinkName, weblinkChangeIconMenuItem } from './weblink.js';
 import { is_owned_by_me } from './pathOwner.js';
@@ -190,7 +192,7 @@ const generate_file_context_menu = async function (options) {
             disabled: !fsentry.is_dir,
             onClick: async function () {
                 launch_app({
-                    name: 'dev-center',
+                    name: developerAppName(),
                     file_path: $(el_item).attr('data-path'),
                     file_uid: $(el_item).attr('data-uid'),
                     params: {

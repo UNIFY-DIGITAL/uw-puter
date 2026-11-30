@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2024-present Puter Technologies Inc.
+ * Modified by Unify Works, 2026-11 (see MODIFICATIONS.md).
  *
  * This file is part of Puter.
  *
@@ -20,6 +21,7 @@
 import UIContextMenu from '../UIContextMenu.js';
 import UIAlert from '../UIAlert.js';
 import launch_app from '../../helpers/launchApp.js';
+import { developerAppName } from '../../helpers/developerApp.js';
 import revokeAppSessions from '../../helpers/revokeAppSessions.js';
 import { begin_dashboard_tile_launch, settle_dashboard_tile_launch } from '../UIWindow.js';
 import { isTouchPrimaryDevice } from './ContextMenu/ContextMenu.js';
@@ -60,6 +62,11 @@ const APP_NAMES_NO_UNINSTALL = new Set([
     'dev-center',
     'app-center',
 ]);
+/** Whether an app's tile offers Uninstall: not Puter's own, nor the server's developer app. */
+const isUninstallable = (name) => {
+    const lower = (name || '').toLowerCase();
+    return !APP_NAMES_NO_UNINSTALL.has(lower) && lower !== developerAppName();
+};
 
 // -- Add-an-app tile --
 /** Puter's app marketplace — the add-an-app tile's route to installing one. */
@@ -227,7 +234,7 @@ function buildTileHtml (app) {
     h += `<img ${iconAttrs} alt="" draggable="false">`;
     // iOS-style uninstall badge; only shown while reorder mode is on (CSS).
     // tabindex=-1 keeps it out of the grid's roving-tabindex tab order.
-    if ( ! APP_NAMES_NO_UNINSTALL.has((app.name || '').toLowerCase()) ) {
+    if ( isUninstallable(app.name) ) {
         h += `<button type="button" class="myapps-tile-remove" tabindex="-1" aria-label="${i18n('uninstall_named', { name: title })}">`;
         h += '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
         h += '</button>';
@@ -1215,7 +1222,7 @@ const TabApps = {
             const appTitle = $(this).attr('data-app-title');
             const appUid = $(this).attr('data-app-uid');
             const targetLink = $(this).attr('data-target-link');
-            const noUninstall = APP_NAMES_NO_UNINSTALL.has((appName || '').toLowerCase());
+            const noUninstall = !isUninstallable(appName);
             // Same window set the running dot counts: Quit is offered for what
             // the user has open, not for a helper another app is running in
             // the background (which is that app's to close, and dies with it).

@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2024-present Puter Technologies Inc.
+ * Modified by Unify Works, 2026-11 (see MODIFICATIONS.md).
  *
  * This file is part of Puter.
  *
@@ -36,6 +37,7 @@ import { is_owned_by_me } from '../helpers/pathOwner.js';
 import { can_rename, can_restructure, invalidate_shared_roots, shared_mode_for } from '../helpers/sharedAccess.js';
 import { is_default_app } from '../helpers/defaultApp.js';
 import openWithAI from '../helpers/openWithAI.js';
+import { developerAppName } from '../helpers/developerApp.js';
 
 async function UIItem (options) {
     const matching_appendto_count = $(options.appendTo).length;
@@ -1285,7 +1287,7 @@ async function UIItem (options) {
                     disabled: !options.is_dir,
                     onClick: async function () {
                         launch_app({
-                            name: 'dev-center',
+                            name: developerAppName(),
                             file_path: $(el_item).attr('data-path'),
                             file_uid: $(el_item).attr('data-uid'),
                             params: {

@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2024-present Puter Technologies Inc.
+ * Modified by Unify Works, 2026-11 (see MODIFICATIONS.md).
  *
  * This file is part of Puter.
  *
@@ -33,6 +34,7 @@ import item_icon from '../helpers/itemIcon.js';
 import { parent_path_for, shared_crumbs_for } from '../helpers/sharePaths.js';
 import { has_shared_roots } from '../helpers/sharedAccess.js';
 import { is_window_hidden, is_unseen_background_window, user_facing_windows } from '../helpers/windowVisibility.js';
+import { developerAppName } from '../helpers/developerApp.js';
 
 const el_body = document.getElementsByTagName('body')[0];
 const SNAP_PLACEHOLDER_DELAY_MS = 600; // delay before showing placeholder in any snap zone
@@ -2617,7 +2619,7 @@ async function UIWindow (options) {
                         disabled: !options.is_dir,
                         onClick: async function () {
                             launch_app({
-                                name: 'dev-center',
+                                name: developerAppName(),
                                 file_path: $(el_window).attr('data-path'),
                                 file_uid: $(el_window).attr('data-uid'),
                                 params: {
