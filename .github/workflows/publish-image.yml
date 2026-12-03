@@ -4,6 +4,11 @@ name: Publish image
 # ghcr.io/unify-digital/uw-puter:<tag>, which servers pull instead of
 # building. Run it by hand to publish a release tagged before this workflow
 # existed.
+#
+# With the repository secrets GCP_WORKLOAD_IDENTITY_PROVIDER,
+# GCP_SERVICE_ACCOUNT and GCP_IMAGE set, the same image is also pushed to
+# GCP_IMAGE:<tag> in Google Artifact Registry, signed in through Workload
+# Identity Federation (no stored key).
 on:
   push:
     tags: ['v*']
@@ -16,6 +21,7 @@ on:
 permissions:
   contents: read
   packages: write
+  id-token: write
 
 concurrency:
   group: publish-${{ github.event.inputs.tag || github.ref_name }}
@@ -28,6 +34,7 @@ jobs:
     env:
       TAG: ${{ github.event.inputs.tag || github.ref_name }}
       IMAGE: ghcr.io/unify-digital/uw-puter
+      GCP_IMAGE: ${{ secrets.GCP_IMAGE }}
     steps:
       - name: Check the tag
         run: |
@@ -49,12 +56,38 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Image names
+        id: names
+        run: |
+          {
+            echo "gcp_host=${GCP_IMAGE%%/*}"
+            echo "tags<<EOF"
+            echo "$IMAGE:$TAG"
+            [ -z "$GCP_IMAGE" ] || echo "$GCP_IMAGE:$TAG"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - id: gcp
+        if: env.GCP_IMAGE != ''
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+          token_format: access_token
+
+      - if: env.GCP_IMAGE != ''
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ steps.names.outputs.gcp_host }}
+          username: oauth2accesstoken
+          password: ${{ steps.gcp.outputs.access_token }}
+
       - uses: docker/build-push-action@v6
         with:
           context: .
           platforms: linux/amd64
           push: true
-          tags: ${{ env.IMAGE }}:${{ env.TAG }}
+          tags: ${{ steps.names.outputs.tags }}
           labels: |
             org.opencontainers.image.revision=${{ steps.rev.outputs.sha }}
             org.opencontainers.image.source=https://github.com/UNIFY-DIGITAL/uw-puter
