@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2024-present Puter Technologies Inc.
+ * Modified by Unify Works, 2026-12 (see MODIFICATIONS.md).
  *
  * This file is part of Puter.
  *
@@ -191,7 +192,7 @@ const fundsRefusal = (heldByInFlight: boolean): HttpError =>
     heldByInFlight
         ? new HttpError(
               429,
-              'Usage is reserved by requests still running. Retry when they finish, or upgrade at https://puter.com/#billing',
+              'Usage is reserved by requests still running. Retry when they finish.',
               { legacyCode: 'too_many_requests', code: 'credits_reserved' },
           )
         : insufficientCreditsError();

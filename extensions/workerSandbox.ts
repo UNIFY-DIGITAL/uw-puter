@@ -1,7 +1,9 @@
+// Modified by Unify Works, 2026-12 (see MODIFICATIONS.md).
 import type { Request, Response } from 'express';
 import { extension } from '@heyputer/backend/src/extensions';
 
-const page = `
+// The SDK from this server (config `gui_puterjs_bundle`), else Puter's.
+const page = (sdkUrl: string) => `
 <!doctype html>
 <html lang="en">
 <head>
@@ -69,7 +71,7 @@ const page = `
             </article>
         </section>
     </main>
-    <script src="https://js.puter.com/v2/"></script>
+    <script src="${sdkUrl.replaceAll('"', '&quot;')}"></script>
     <script>
         (() => {
             const codeEl = document.getElementById('code');
@@ -91,7 +93,9 @@ const page = `
 `;
 
 export const handleWorkerSandboxPage = (_req: Request, res: Response): void => {
-    res.type('html').send(page);
+    const sdkUrl =
+        extension.config.gui_puterjs_bundle || 'https://js.puter.com/v2/';
+    res.type('html').send(page(sdkUrl));
 };
 
 extension.get(

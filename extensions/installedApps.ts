@@ -1,3 +1,4 @@
+// Modified by Unify Works, 2026-12 (see MODIFICATIONS.md).
 import type { Request, Response } from 'express';
 import { Context } from '@heyputer/backend/src/core';
 import { HttpError } from '@heyputer/backend/src/core/http';
@@ -6,10 +7,7 @@ import {
     INSTALLED_APPS_ORDERS,
     type InstalledAppsOrder,
 } from '@heyputer/backend/src/stores/permission/PermissionStore.js';
-import {
-    getAppIconCdnUrl,
-    getAppIconUrl,
-} from '@heyputer/backend/src/util/appIcon.js';
+import { getAppIconUrl } from '@heyputer/backend/src/util/appIcon.js';
 
 const stores = extension.import('store');
 
@@ -49,8 +47,9 @@ export const handleInstalledApps = async (
             return {
                 ...rest,
                 iconUrl: getAppIconUrl(app, { apiBaseUrl }),
-                // Direct subdomain URL for the client to try before iconUrl.
-                iconCdnUrl: getAppIconCdnUrl(app, extension.config),
+                // No direct icons-subdomain URL: iconUrl (the /app-icon
+                // endpoint) serves the generated file itself.
+                iconCdnUrl: null as string | null,
                 external,
             };
         }),

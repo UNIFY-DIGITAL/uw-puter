@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2024-present Puter Technologies Inc.
+ * Modified by Unify Works, 2026-12 (see MODIFICATIONS.md).
  *
  * This file is part of Puter.
  *
@@ -724,7 +725,10 @@ export function buildAppCenterFallback(
  * Kept inline (no template engine dependency). Ported from v1's
  * `respondPrivateLoginBootstrap` with non-essential bells removed.
  */
-export function renderLoginBootstrapHtml(app: AppLike): string {
+export function renderLoginBootstrapHtml(
+    app: AppLike,
+    { sdkUrl }: { sdkUrl?: string } = {},
+): string {
     const escape = (value: unknown): string =>
         String(value ?? '')
             .replaceAll('&', '&amp;')
@@ -734,6 +738,8 @@ export function renderLoginBootstrapHtml(app: AppLike): string {
             .replaceAll("'", '&#39;');
     const title = escape(app?.title ?? app?.name ?? 'this app');
     const name = escape(app?.name ?? 'this app');
+    // The SDK from this server (config `gui_puterjs_bundle`), else Puter's.
+    const sdk = escape(sdkUrl || 'https://js.puter.com/v2/');
     return `<!doctype html>
 <html lang="en">
 <head>
@@ -758,14 +764,14 @@ button{border:0;border-radius:10px;font-size:15px;font-weight:600;padding:10px 1
 <body>
 <main class="card">
 <h1>Sign in required</h1>
-<p>${name} requires Puter authentication before private files can load.</p>
-<p id="status">Click "Sign In with Puter" to continue.</p>
+<p>${name} requires you to sign in before private files can load.</p>
+<p id="status">Click "Sign In" to continue.</p>
 <div class="actions">
-<button id="loginButton" type="button">Sign In with Puter</button>
+<button id="loginButton" type="button">Sign In</button>
 <button id="retryButton" type="button">Retry</button>
 </div>
 </main>
-<script src="https://js.puter.com/v2/"></script>
+<script src="${sdk}"></script>
 <script>
 (() => {
 const status = document.getElementById('status');
@@ -788,13 +794,13 @@ const t = getStored();
 if (!t) return false;
 const last = sessionStorage.getItem(storageKey);
 if (last === t) return false;
-setStatus('Using saved Puter session...');
+setStatus('Using saved session...');
 redirectWithToken(t);
 return true;
 };
 loginBtn.addEventListener('click', async () => {
 loginBtn.disabled = true;
-setStatus('Authenticating with Puter...');
+setStatus('Signing in...');
 try {
 if (tryStored()) return;
 const r = await globalThis.puter.auth.signIn();

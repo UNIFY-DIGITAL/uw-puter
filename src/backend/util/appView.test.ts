@@ -138,15 +138,13 @@ describe('toAppSummary', () => {
         });
     });
 
-    it('points at the generated icon file once the icon is an http(s) URL', () => {
+    it('never points at the icons site: the icon endpoint serves the file itself', () => {
         const summary = toAppSummary(
             row({ icon: 'https://api.puter.com/app-icon/x' }),
             { config, iconSize: 64 },
         );
 
-        expect(summary.iconCdnUrl).toBe(
-            'https://puter-app-icons.puter.site/app-1234-64.png',
-        );
+        expect(summary.iconCdnUrl).toBeNull();
     });
 
     it('falls back to the raw icon without an API base URL, and marks ownerless apps external', () => {

@@ -1206,6 +1206,44 @@ describe('AppController GET /app-icon remote icons', () => {
         expect(captured.headers['cache-control']).toBe('public, max-age=900');
     });
 
+    it('serves a generated icon itself, from this origin, instead of redirecting to the icons site', async () => {
+        const owner = await makeUser();
+        const app = await createApp(owner.actor);
+        // A 2x2 PNG; the resize pipeline writes it out at every size.
+        const png =
+            'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAEUlEQVR4nGP4z8DwH4QZYAwAR8oH+WdZbrcAAAAASUVORK5CYII=';
+        await server.clients.event.emitAndWait(
+            'app.new-icon',
+            { app_uid: app.uid, data_url: `data:image/png;base64,${png}` },
+            {},
+        );
+        const { static_hosting_domain: hostingDomain } = (
+            server.controllers.apps as unknown as {
+                config: { static_hosting_domain: string };
+            }
+        ).config;
+        await setIcon(
+            String(app.uid),
+            `https://puter-app-icons.${hostingDomain}/${app.uid}-128.png`,
+        );
+
+        const { res, captured } = makeRes();
+        await callRoute(
+            'get',
+            '/app-icon/:app_uid/:size',
+            makeReq({ params: { app_uid: app.uid, size: '64' } }),
+            res,
+        );
+        expect(captured.redirectStatus).toBeUndefined();
+        expect(captured.headers['content-type']).toBe('image/png');
+        expect(captured.headers['cache-control']).toBe('public, max-age=900');
+        expect(captured.headers['x-content-type-options']).toBe('nosniff');
+        const body = captured.body as Buffer;
+        expect(Buffer.isBuffer(body)).toBe(true);
+        expect(body.subarray(1, 4).toString()).toBe('PNG');
+        expect(body.readUInt32BE(16)).toBe(64);
+    });
+
     it('never redirects to an icon URL on an untrusted host', async () => {
         const owner = await makeUser();
         const app = await createApp(owner.actor);

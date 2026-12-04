@@ -138,7 +138,7 @@ describe('installedApps extension — handleInstalledApps', () => {
         ).toBe(false);
     });
 
-    it('pairs iconUrl with the direct subdomain URL for a generated icon', async () => {
+    it('gives a generated icon only its iconUrl, never a direct icons-subdomain URL', async () => {
         const user = await seedUser();
         // The resize pipeline leaves an http(s) icon column behind, which is
         // what says the sized PNG is on the icons subdomain.
@@ -154,10 +154,7 @@ describe('installedApps extension — handleInstalledApps', () => {
         );
 
         const list = captured.body as Array<Record<string, unknown>>;
-        const { protocol, static_hosting_domain } = extension.config;
-        expect(list[0].iconCdnUrl).toBe(
-            `${protocol}://puter-app-icons.${static_hosting_domain}/${app!.uid}-256.png`,
-        );
+        expect(list[0].iconCdnUrl).toBeNull();
     });
 
     it('reports no subdomain URL for an app with no generated icon', async () => {

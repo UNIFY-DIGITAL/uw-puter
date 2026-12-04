@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2024-present Puter Technologies Inc.
+ * Modified by Unify Works, 2026-12 (see MODIFICATIONS.md).
  *
  * This file is part of Puter.
  *
@@ -107,8 +108,7 @@ export class AppIconService extends PuterService {
                 if (d.action === 'icon-migrated') return;
                 const app = await this.stores.app.getByUid(String(d.app_uid));
                 const icon = (app as Record<string, unknown> | null)?.icon as
-                    | string
-                    | undefined;
+                    string | undefined;
                 if (icon?.startsWith('data:')) {
                     await this.#scheduleIcon(
                         { app_uid: d.app_uid, data_url: icon },
@@ -193,6 +193,28 @@ export class AppIconService extends PuterService {
         if (await originalLookup)
             return `${base}/${ORIGINAL_ICON_FILENAME(normalized)}`;
         return null;
+    }
+
+    /**
+     * An app's icon file, the sized variant or else the original, read whole (a
+     * few KB) for the `/app-icon` endpoint to serve on its own origin, so no
+     * browser is sent to the icons subdomain. Null when neither exists.
+     */
+    async readIcon(appUid: string, size: number): Promise<Buffer | null> {
+        const normalized = appUid.startsWith('app-') ? appUid : `app-${appUid}`;
+        const entry =
+            (await this.stores.fsEntry.getEntryByPath(
+                `${APP_ICONS_PATH_PREFIX}/${SIZED_ICON_FILENAME(normalized, size)}`,
+            )) ??
+            (await this.stores.fsEntry.getEntryByPath(
+                `${APP_ICONS_PATH_PREFIX}/${ORIGINAL_ICON_FILENAME(normalized)}`,
+                { lineage: false },
+            ));
+        if (!entry) return null;
+        const { body } = await this.services.fs.readContent(entry);
+        const chunks: Buffer[] = [];
+        for await (const chunk of body) chunks.push(Buffer.from(chunk));
+        return Buffer.concat(chunks);
     }
 
     #iconsBaseUrl(): string | null {

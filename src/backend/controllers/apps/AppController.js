@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2024-present Puter Technologies Inc.
+ * Modified by Unify Works, 2026-12 (see MODIFICATIONS.md).
  *
  * This file is part of Puter.
  *
@@ -447,24 +448,24 @@ export class AppController extends PuterController {
             const app = await this.stores.app.getByUid(appUid);
             const icon = app?.icon;
 
-            // If the icon isn't an inline data URL, try to serve it from the
-            // `/system/app_icons/` directory on the hosting subdomain. The
-            // resolver picks the sized variant when it exists and falls back
-            // to the un-resized original, so apps that only have the original
-            // PNG (common for rows imported with a pre-existing HTTP icon
-            // URL) don't 404 on `<uid>-<size>.png`.
+            // If the icon isn't an inline data URL, serve the generated file
+            // from `/system/app_icons/` here, on this origin: the sized
+            // variant when it exists, else the un-resized original (rows
+            // imported with a pre-existing HTTP icon URL often have only
+            // that). Served rather than redirected to the hosting subdomain,
+            // so icons need no host name, certificate or DNS of their own.
             const isInline =
                 typeof icon === 'string' &&
                 (icon.startsWith('data:') || !/^https?:\/\//i.test(icon));
             if (!isInline) {
-                const redirectUrl =
-                    await this.services.appIcon?.resolveIconRedirectUrl?.(
-                        appUid,
-                        size,
-                    );
-                if (redirectUrl) {
+                const file = await this.services.appIcon
+                    ?.readIcon?.(appUid, size)
+                    .catch(() => null);
+                if (file) {
+                    setIconSecurityHeaders(res);
+                    res.set('Content-Type', 'image/png');
                     res.set('Cache-Control', 'public, max-age=900');
-                    return res.redirect(302, redirectUrl);
+                    return res.send(file);
                 }
                 // No local file — fall back to the raw `icon` column URL
                 if (

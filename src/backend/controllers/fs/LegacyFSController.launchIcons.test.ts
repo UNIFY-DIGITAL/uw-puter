@@ -120,7 +120,7 @@ describe('/get-launch-apps recent icon, verified', () => {
         );
         const entry = await launchApps(actor, app.uid as string, id);
         expect(String(entry.icon).length).toBeLessThan(200);
-        expect(entry.iconCdnUrl).toMatch(/-64\.png$/);
+        expect(entry.iconCdnUrl).toBeNull();
     }, 30_000);
 
     it('returns an icon endpoint when migration cannot decode the stored icon', async () => {

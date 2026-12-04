@@ -545,6 +545,18 @@ describe('renderLoginBootstrapHtml', () => {
         expect(html).toMatch(/<!doctype html>/i);
     });
 
+    it("loads the SDK from this server's own address and names no other product", () => {
+        const html = renderLoginBootstrapHtml(
+            { name: 'notes' },
+            { sdkUrl: 'https://js.example.org/v2/' },
+        );
+        expect(html).toContain(
+            '<script src="https://js.example.org/v2/"></script>',
+        );
+        expect(html).not.toContain('js.puter.com');
+        expect(html).not.toMatch(/Puter/);
+    });
+
     it("uses 'this app' fallback when no name/title is present", () => {
         const html = renderLoginBootstrapHtml({});
         expect(html).toContain('this app');

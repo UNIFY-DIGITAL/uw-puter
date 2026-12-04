@@ -378,6 +378,7 @@ describe('ChatCompletionDriver credit gate against real metering', () => {
             statusCode: 429,
             legacyCode: 'too_many_requests',
             code: 'credits_reserved',
+            message: expect.not.stringMatching(/https?:\/\/|puter\.com/i),
         });
         // The second request never reached a provider.
         expect(completeSpy).toHaveBeenCalledTimes(1);

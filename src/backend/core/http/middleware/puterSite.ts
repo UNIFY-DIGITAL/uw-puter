@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2024-present Puter Technologies Inc.
+ * Modified by Unify Works, 2026-12 (see MODIFICATIONS.md).
  *
  * This file is part of Puter.
  *
@@ -393,6 +394,7 @@ export const createPuterSiteMiddleware = (
                                 name?: string;
                                 title?: string;
                             },
+                            { sdkUrl: config.gui_puterjs_bundle },
                         ),
                     );
                 return;

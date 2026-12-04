@@ -167,6 +167,43 @@ describe('AppIconService', () => {
         });
     });
 
+    describe('readIcon', () => {
+        // A PNG's width, from its IHDR chunk.
+        const pngWidth = (png: Buffer) => png.readUInt32BE(16);
+
+        it('returns null when neither the sized nor the original file exists', async () => {
+            expect(await appIcon.readIcon(`app-${uuidv4()}`, 64)).toBeNull();
+        });
+
+        it('reads the sized variant, and falls back to the original', async () => {
+            const app = await makeApp();
+            await server.clients.event.emitAndWait(
+                'app.new-icon',
+                { app_uid: app.uid, data_url: PNG_DATA_URL },
+                {},
+            );
+
+            const sized = await appIcon.readIcon(app.uid, 64);
+            expect(sized?.subarray(1, 4).toString()).toBe('PNG');
+            expect(pngWidth(sized!)).toBe(64);
+
+            // No 999px variant is generated: the original, at its own size.
+            const original = await appIcon.readIcon(app.uid, 999);
+            expect(pngWidth(original!)).toBe(2);
+        });
+
+        it('accepts a uid without the app- prefix', async () => {
+            const app = await makeApp();
+            await server.clients.event.emitAndWait(
+                'app.new-icon',
+                { app_uid: app.uid, data_url: PNG_DATA_URL },
+                {},
+            );
+            const bare = app.uid.replace(/^app-/, '');
+            expect(pngWidth((await appIcon.readIcon(bare, 32))!)).toBe(32);
+        });
+    });
+
     describe('resolveIconRedirectUrl', () => {
         it('returns null when neither the sized nor the original file exists', async () => {
             expect(

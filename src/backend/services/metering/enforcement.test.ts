@@ -33,6 +33,7 @@ import {
     assertActorHasSubscription,
     creditEnforcementExempt,
     enforcementEnabled,
+    insufficientCreditsError,
     subscriptionEnforcementEnabled,
     subscriptionSatisfies,
     validateSubscriptionRequirement,
@@ -52,6 +53,15 @@ const config = (overrides: Partial<IConfig> = {}): IConfig =>
 
 const brokeMetering = { hasAnyUsageCached: vi.fn().mockResolvedValue(false) };
 const fundedMetering = { hasAnyUsageCached: vi.fn().mockResolvedValue(true) };
+
+describe('insufficientCreditsError', () => {
+    it('is a 402 that sends no one to another site to upgrade', () => {
+        const err = insufficientCreditsError();
+        expect(err.statusCode).toBe(402);
+        expect(err.message).not.toMatch(/https?:\/\//);
+        expect(err.message).not.toMatch(/puter\.com/i);
+    });
+});
 
 describe('enforcementEnabled', () => {
     it('is on unless turned off', () => {

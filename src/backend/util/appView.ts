@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2024-present Puter Technologies Inc.
+ * Modified by Unify Works, 2026-12 (see MODIFICATIONS.md).
  *
  * This file is part of Puter.
  *
@@ -18,7 +19,7 @@
  */
 
 import type { AppIconHostConfig } from './appIcon.js';
-import { getAppIconCdnUrl, getAppIconUrl } from './appIcon.js';
+import { getAppIconUrl } from './appIcon.js';
 import { buildHostedBackingDenial } from './hostedAppBacking.js';
 import type { PrivateLaunchDecision } from './privateLaunchAccess.js';
 
@@ -152,15 +153,16 @@ export interface AppSummaryOptions {
  */
 export function toAppSummary(
     app: AppRow,
-    { apiBaseUrl, config, iconSize }: AppSummaryOptions,
+    { apiBaseUrl, iconSize }: AppSummaryOptions,
 ) {
     return {
         uuid: app.uid,
         name: app.name,
         title: app.title,
         icon: getAppIconUrl(app, { apiBaseUrl }, iconSize) ?? app.icon ?? null,
-        // Direct subdomain URL for the client to try before `icon`.
-        iconCdnUrl: config ? getAppIconCdnUrl(app, config, iconSize) : null,
+        // No direct icons-subdomain URL: `icon` (the /app-icon endpoint)
+        // serves the generated file itself. Kept for clients that read it.
+        iconCdnUrl: null as string | null,
         godmode: Boolean(app.godmode),
         maximize_on_start: Boolean(app.maximize_on_start),
         index_url: app.index_url,

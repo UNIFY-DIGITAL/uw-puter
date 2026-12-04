@@ -332,7 +332,7 @@ describe('LegacyFSController inline routes', () => {
         expect(entry).not.toHaveProperty('owner_user_id');
     });
 
-    it('pairs a recent app icon with a direct subdomain URL at the asked size', async () => {
+    it('gives a recent app only its icon endpoint, never a direct icons-site URL', async () => {
         const { actor, userId } = await makeUser();
         const app = (await (
             server.stores.app.create as unknown as (
@@ -368,17 +368,14 @@ describe('LegacyFSController inline routes', () => {
             return body.recent.find((item) => item.uuid === app.uid)!;
         };
 
-        const { protocol, static_hosting_domain } = controller.config;
-        const base = `${protocol}://puter-app-icons.${static_hosting_domain}`;
-
-        expect((await runWithIconSize({ icon_size: '64' })).iconCdnUrl).toBe(
-            `${base}/${app.uid}-64.png`,
-        );
-        // An unusable size falls back to the default rather than pointing at a
-        // file the pipeline never wrote.
-        expect((await runWithIconSize({ icon_size: '65' })).iconCdnUrl).toBe(
-            `${base}/${app.uid}-256.png`,
-        );
+        const at64 = await runWithIconSize({ icon_size: '64' });
+        expect(at64.iconCdnUrl).toBeNull();
+        expect(String(at64.icon)).toMatch(new RegExp(`/app-icon/${app.uid}/64$`));
+        // An unusable size falls back to the default rather than asking for a
+        // size the pipeline never wrote.
+        const at65 = await runWithIconSize({ icon_size: '65' });
+        expect(at65.iconCdnUrl).toBeNull();
+        expect(String(at65.icon)).toMatch(new RegExp(`/app-icon/${app.uid}/256$`));
     });
 
     it('reports a zero cache timestamp when unauthenticated', async () => {

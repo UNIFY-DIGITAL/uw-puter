@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2024-present Puter Technologies Inc.
+ * Modified by Unify Works, 2026-12 (see MODIFICATIONS.md).
  *
  * This file is part of Puter.
  *
@@ -104,7 +105,7 @@ export const assertActorHasCredits = async (
 export const insufficientCreditsError = (): HttpError =>
     new HttpError(
         402,
-        "Your account doesn't have enough credits left for this request. Upgrade your plan at https://puter.com/#billing to continue.",
+        "Your account doesn't have enough credits left for this request.",
         { legacyCode: 'insufficient_funds' },
     );
 

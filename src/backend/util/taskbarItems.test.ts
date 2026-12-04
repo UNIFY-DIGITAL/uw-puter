@@ -206,7 +206,7 @@ describe('getTaskbarItems', () => {
         expect('icon' in withoutIcon[0]).toBe(false);
     });
 
-    it('pairs the icon URL with the direct subdomain URL when one exists', async () => {
+    it('gives only the icon endpoint URL, which serves the generated file itself', async () => {
         const owner = await makeUser([]);
         // An http(s) icon column is what the resize pipeline leaves behind, so
         // the sized PNG is on the subdomain.
@@ -221,9 +221,7 @@ describe('getTaskbarItems', () => {
         expect(items[0].icon).toBe(
             `https://api.puter.com/app-icon/${app.uid}/64`,
         );
-        expect(items[0].iconCdnUrl).toBe(
-            `https://puter-app-icons.puter.site/${app.uid}-64.png`,
-        );
+        expect(items[0].iconCdnUrl).toBeNull();
     });
 
     it('reports no subdomain URL for an app whose icon was never generated', async () => {
