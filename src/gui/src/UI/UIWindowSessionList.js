@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2024-present Puter Technologies Inc.
+ * Modified by Unify Works, 2026-12 (see MODIFICATIONS.md).
  *
  * This file is part of Puter.
  *
@@ -18,6 +19,7 @@
  */
 
 import UIWindow from './UIWindow.js';
+import { signupOffered } from '../helpers/signupOffered.js';
 import UIWindowLogin from './UIWindowLogin.js';
 import UIWindowSignup from './UIWindowSignup.js';
 
@@ -59,7 +61,7 @@ async function UIWindowSessionList (options) {
         }
         h += '</div>';
         // c2a
-        h += `<div style="margin-top: 20px; margin-bottom: 20px; text-align:center;"><span class="login-c2a-session-list">Log Into Another Account</span> &bull; <span class="signup-c2a-session-list">${i18n('create_account')}</span></div>`;
+        h += `<div style="margin-top: 20px; margin-bottom: 20px; text-align:center;"><span class="login-c2a-session-list">Log Into Another Account</span>${signupOffered(window.gui_params) ? ` &bull; <span class="signup-c2a-session-list">${i18n('create_account')}</span>` : ''}</div>`;
         h += '</div>';
 
         const el_window = await UIWindow({

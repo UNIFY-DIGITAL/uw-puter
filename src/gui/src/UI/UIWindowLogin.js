@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2024-present Puter Technologies Inc.
+ * Modified by Unify Works, 2026-12 (see MODIFICATIONS.md).
  *
  * This file is part of Puter.
  *
@@ -18,6 +19,7 @@
  */
 
 import UIWindowLogin2FA from './UIWindowLogin2FA.js';
+import { signupOffered } from '../helpers/signupOffered.js';
 import UIWindow from './UIWindow.js';
 import UIWindowRecoverPassword from './UIWindowRecoverPassword.js';
 import UIWindowSignup from './UIWindowSignup.js';
@@ -107,7 +109,7 @@ async function UIWindowLogin (options) {
 
         // If show_signup_button is undefined, the default behavior is to show it.
         // If show_signup_button is set to false, the button will not be shown.
-        if ( options.show_signup_button === undefined || options.show_signup_button ) {
+        if ( signupOffered(window.gui_params) && (options.show_signup_button === undefined || options.show_signup_button) ) {
             h += '<div class="c2a-wrapper" style="padding:20px;">';
             h += `<button class="signup-c2a-clickable">${i18n('create_free_account')}</button>`;
             h += '</div>';

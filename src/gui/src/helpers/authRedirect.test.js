@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2024-present Puter Technologies Inc.
+ * Modified by Unify Works, 2026-12 (see MODIFICATIONS.md).
  *
  * This file is part of Puter.
  *
@@ -18,7 +19,7 @@
  */
 
 import { describe, it, expect, afterEach } from 'vitest';
-import { get_oidc_return_to, takeOidcLoginChallenge } from './authRedirect.js';
+import { get_auth_redirect_url, get_oidc_return_to, takeOidcLoginChallenge } from './authRedirect.js';
 
 const at = (pathname, search = '') => {
     globalThis.window = { location: { pathname, search } };
@@ -141,5 +142,21 @@ describe('provider second-factor return context', () => {
     it('returns to ordinary login when a challenge link has no retry context', () => {
         const { result } = bootAt('https://puter.test/action/oidc-2fa#token=challenge');
         expect(result).toEqual({ token: 'challenge', retryUrl: '/action/login' });
+    });
+});
+
+describe('get_auth_redirect_url', () => {
+    const after = (href) => {
+        globalThis.window = { location: { href } };
+        return get_auth_redirect_url();
+    };
+
+    it('sends standalone auth pages, the login page among them, to the root', () => {
+        expect(after('http://test.local/action/login')).toBe('/');
+        expect(after('http://test.local/login')).toBe('/');
+    });
+
+    it('keeps an app landing', () => {
+        expect(after('http://test.local/app/editor?action=login')).toBe('http://test.local/app/editor');
     });
 });

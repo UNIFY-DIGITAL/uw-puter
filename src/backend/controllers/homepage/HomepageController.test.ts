@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2024-present Puter Technologies Inc.
+ * Modified by Unify Works, 2026-12 (see MODIFICATIONS.md).
  *
  * This file is part of Puter.
  *
@@ -78,6 +79,7 @@ interface CapturedResponse {
     statusCode: number;
     body: unknown;
     contentType?: string;
+    redirect?: string;
 }
 
 const makeReq = (init: {
@@ -86,10 +88,11 @@ const makeReq = (init: {
     actor?: Actor;
     hostname?: string;
     protocol?: string;
+    query?: Record<string, unknown>;
 }): Request => {
     return {
         body: {},
-        query: {},
+        query: init.query ?? {},
         headers: {},
         params: init.params ?? {},
         path: init.path ?? '/',
@@ -128,6 +131,11 @@ const makeRes = () => {
         }),
         type: vi.fn((value: string) => {
             captured.contentType = value;
+            return res;
+        }),
+        redirect: vi.fn((code: number, url: string) => {
+            captured.statusCode = code;
+            captured.redirect = url;
             return res;
         }),
     };
@@ -183,6 +191,25 @@ describe('HomepageController shell routes', () => {
         expect(String(captured.body)).toContain('"disable_temp_users":true');
     });
 
+    it('tells the GUI that sign-up is off, so it never offers it', async () => {
+        const homepageConfig = server.controllers.homepage.config as {
+            disable_user_signup?: boolean;
+        };
+        const prev = homepageConfig.disable_user_signup;
+        const render = async (flag: boolean) => {
+            homepageConfig.disable_user_signup = flag;
+            const { res, captured } = makeRes();
+            await callRoute('get', '/', makeReq({ path: '/' }), res);
+            return String(captured.body);
+        };
+        try {
+            expect(await render(true)).toContain('"disable_user_signup":true');
+            expect(await render(false)).toContain('"disable_user_signup":false');
+        } finally {
+            homepageConfig.disable_user_signup = prev;
+        }
+    });
+
     it('keeps an operator-set gui_params.disable_temp_users when the flag is off', async () => {
         const homepageConfig = server.controllers.homepage.config as {
             disable_user_signup?: boolean;
@@ -229,6 +256,101 @@ describe('HomepageController shell routes', () => {
             expect(typeof captured.body).toBe('string');
             expect(String(captured.body)).toMatch(/<!DOCTYPE html>/i);
         }
+    });
+});
+
+// ── Launcher routes (gui_params.launcher_routes) ───────────────────
+
+describe('HomepageController launcher routes', () => {
+    const config = () =>
+        server.controllers.homepage.config as {
+            gui_params?: Record<string, unknown>;
+        };
+
+    /** Runs `fn` with gui_params.launcher_routes set to `on`. */
+    const withLauncherRoutes = async (on: boolean, fn: () => Promise<void>) => {
+        const prev = config().gui_params;
+        config().gui_params = { ...prev, launcher_routes: on };
+        try {
+            await fn();
+        } finally {
+            config().gui_params = prev;
+        }
+    };
+
+    /** Calls the route; `next` reports whether it passed the request on. */
+    const call = async (path: string, req: Request) => {
+        const { res, captured } = makeRes();
+        const handler = findHandler('get', path);
+        if (!handler) throw new Error(`No GET ${path} route`);
+        let passed = false;
+        await handler(req, res, () => {
+            passed = true;
+        });
+        return { captured, passed };
+    };
+
+    it('sends a signed-out "/" to the login page', async () => {
+        await withLauncherRoutes(true, async () => {
+            const { captured } = await call('/', makeReq({ path: '/' }));
+            expect(captured).toMatchObject({ statusCode: 302, redirect: '/login' });
+        });
+    });
+
+    it('sends a signed-in "/" to the launcher', async () => {
+        const { actor } = await makeUser();
+        await withLauncherRoutes(true, async () => {
+            const { captured } = await call('/', makeReq({ path: '/', actor }));
+            expect(captured).toMatchObject({ statusCode: 302, redirect: '/launcher' });
+        });
+    });
+
+    it('serves "/" with a query as it is, so its links still work', async () => {
+        await withLauncherRoutes(true, async () => {
+            const { captured } = await call('/', makeReq({ path: '/', query: { shared: '/alice/x' } }));
+            expect(captured.redirect).toBeUndefined();
+            expect(String(captured.body)).toMatch(/<!DOCTYPE html>/i);
+        });
+    });
+
+    it('serves the launcher, and its tabs, to a signed-in person', async () => {
+        const { actor } = await makeUser();
+        await withLauncherRoutes(true, async () => {
+            for (const path of ['/launcher', '/launcher/*splat']) {
+                const { captured } = await call(path, makeReq({ path, actor }));
+                expect(captured.redirect).toBeUndefined();
+                expect(String(captured.body)).toMatch(/<!DOCTYPE html>/i);
+            }
+        });
+    });
+
+    it('sends a signed-out visitor of the launcher to the login page', async () => {
+        await withLauncherRoutes(true, async () => {
+            for (const path of ['/launcher', '/launcher/*splat']) {
+                const { captured } = await call(path, makeReq({ path }));
+                expect(captured).toMatchObject({ statusCode: 302, redirect: '/login' });
+            }
+        });
+    });
+
+    it('serves the login page', async () => {
+        await withLauncherRoutes(true, async () => {
+            const { captured } = await call('/login', makeReq({ path: '/login' }));
+            expect(String(captured.body)).toMatch(/<!DOCTYPE html>/i);
+        });
+    });
+
+    it("keeps Puter's routes when the setting is off", async () => {
+        await withLauncherRoutes(false, async () => {
+            const root = await call('/', makeReq({ path: '/' }));
+            expect(root.captured.redirect).toBeUndefined();
+            expect(String(root.captured.body)).toMatch(/<!DOCTYPE html>/i);
+            for (const path of ['/login', '/launcher', '/launcher/*splat']) {
+                const { captured, passed } = await call(path, makeReq({ path }));
+                expect(passed).toBe(true);
+                expect(captured.body).toBeUndefined();
+            }
+        });
     });
 });
 

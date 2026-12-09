@@ -30,6 +30,7 @@ import { get_auth_redirect_url, get_oidc_return_to } from '../helpers/authRedire
 import { authLogoHeader, wireAuthLogoHeader } from '../helpers/authLogoHeader.js';
 import { isAttestedOrigin } from '../helpers/attestedOrigin.js';
 import { bonusRequirementsKey, checkSignupBonusCode } from '../helpers/signupBonusCode.js';
+import { signupOffered } from '../helpers/signupOffered.js';
 
 // What a checked bonus code grants, above the form (and the provider buttons).
 function renderBonusNotice(el_window, result) {
@@ -56,6 +57,10 @@ function renderBonusNotice(el_window, result) {
 
 function UIWindowSignup(options) {
     options = options ?? {};
+    // Every way in (/action/signup, an app asking for an account) gets the login form instead.
+    if (!signupOffered(window.gui_params)) {
+        return UIWindowLogin({ ...options, show_signup_button: false });
+    }
     options.reload_on_success = options.reload_on_success ?? true;
     options.has_head = options.has_head ?? true;
     // The window that follows asks for a code (UIWindowEmailConfirmationRequired), so ask for one.

@@ -108,7 +108,36 @@ export class HomepageController extends PuterController {
 
         // -- Root + path-aliased shell routes ------------------------
 
-        router.get('/', {}, (req, res) => sendShell(req, res));
+        // With gui_params.launcher_routes the dashboard lives at /launcher and
+        // the login page at /login; a plain "/" goes to one or the other. A
+        // "/" with a query (share links, ?action=, ?app=) still boots there.
+        const launcherRoutes = () =>
+            this.config.gui_params?.launcher_routes === true;
+        const signedIn = (req: express.Request) =>
+            Boolean((req as express.Request & { actor?: unknown }).actor);
+
+        router.get('/', {}, (req, res) => {
+            if (launcherRoutes() && Object.keys(req.query ?? {}).length === 0) {
+                return res.redirect(
+                    302,
+                    signedIn(req) ? '/launcher' : '/login',
+                );
+            }
+            return sendShell(req, res);
+        });
+
+        router.get('/login', {}, (req, res, next) => {
+            if (!launcherRoutes()) return next();
+            return sendShell(req, res);
+        });
+
+        const launcherPage: express.RequestHandler = (req, res, next) => {
+            if (!launcherRoutes()) return next();
+            if (!signedIn(req)) return res.redirect(302, '/login');
+            return sendShell(req, res);
+        };
+        router.get('/launcher', {}, launcherPage);
+        router.get('/launcher/*splat', {}, launcherPage);
 
         router.get('/settings', {}, (req, res) => sendShell(req, res));
         router.get('/settings/*splat', {}, (req, res) => sendShell(req, res));

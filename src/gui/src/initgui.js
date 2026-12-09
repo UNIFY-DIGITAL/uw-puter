@@ -101,6 +101,7 @@ import {
     runsUserAppTokenExchange,
 } from './util/popupAuth.js';
 import { verifyOidcPopupReturn } from './util/popupOidcReturn.js';
+import { parseDashboardRoute as parseLauncherRoute } from './helpers/launcherRoutes.js';
 
 /**
  * A share email names the account it went to. When another account is open,
@@ -1167,8 +1168,9 @@ if (jQuery) {
         search_params.has('download');
     const is_dashboard_alias =
         pathname === '/dashboard' || pathname === '/dashboard/';
+    const is_launcher = /^\/launcher(\/|$)/.test(pathname);
     const is_app_landing = /^\/app\/[^/]+\/?$/.test(pathname);
-    if (is_dashboard_alias || ((pathname === '/' || is_app_landing) && !needs_desktop_at_root)) {
+    if (is_dashboard_alias || is_launcher || ((pathname === '/' || is_app_landing) && !needs_desktop_at_root)) {
         window.is_dashboard_mode = true;
         window.dashboard_initial_route = parseDashboardRoute();
         // A share link outranks the hash: Files, on Shared, with what it names
@@ -1184,32 +1186,11 @@ if (jQuery) {
 }
 
 /**
- * Parses the dashboard URL hash into a route object.
- * Apps is the default tab (root URL / no hash); Home is reached via #home.
- * Hash format: #files/username/Documents or #home or #usage or #account etc.
- * @returns {{ tab: string, path: string|null }} Route object with tab name and optional file path
+ * The tab the address names (helpers/launcherRoutes.js).
+ * @returns {{ tab: string, path: string|null }}
  */
 function parseDashboardRoute() {
-    // decodeURIComponent throws URIError on a malformed percent-sequence (e.g.
-    // `#100%`). This runs at module load, so an unguarded throw blanks the whole
-    // GUI — fall back to the raw hash instead.
-    const rawHash = window.location.hash.slice(1); // Remove '#'
-    let hash;
-    try {
-        hash = decodeURIComponent(rawHash);
-    } catch {
-        hash = rawHash;
-    }
-    if (!hash) return { tab: 'apps', path: null };
-
-    const parts = hash.split('/').filter(Boolean); // ['files', 'username', 'Documents']
-    const tab = parts[0]; // 'files', 'usage', 'account', 'security'
-
-    if (tab === 'files' && parts.length > 1) {
-        const filePath = `/${parts.slice(1).join('/')}`; // /username/Documents
-        return { tab: 'files', path: filePath };
-    }
-    return { tab: tab || 'apps', path: null };
+    return parseLauncherRoute(window.location);
 }
 
 // Make parseDashboardRoute available globally for hashchange handler
@@ -1506,7 +1487,30 @@ window.initgui = async function (options) {
     // Extract 'action' from URL
     //--------------------------------------------------------------------------------------
     let action;
-    if (
+    if (window.url_paths[0]?.toLowerCase() === 'login' && !window.url_paths[1]) {
+        // The login page (gui_params.launcher_routes), where the server sends a
+        // visitor without a session cookie. Still signed in here (a token, no
+        // cookie): set the cookie and go to the launcher; a second bounce within
+        // seconds means it didn't take, so /dashboard, which never redirects.
+        if (window.is_auth()) {
+            try {
+                const res = await fetch(`${window.location.origin}/session/sync-cookie`, {
+                    credentials: 'include',
+                    headers: { Authorization: `Bearer ${window.auth_token}` },
+                });
+                if (res.ok) {
+                    let last = 0;
+                    try { last = Number(sessionStorage.getItem('login_cookie_sync')) || 0; } catch {}
+                    try { sessionStorage.setItem('login_cookie_sync', String(Date.now())); } catch {}
+                    window.location.replace(Date.now() - last < 10_000 ? '/dashboard' : '/launcher');
+                    return;
+                }
+            } catch {
+                // the login form, then
+            }
+        }
+        action = 'login';
+    } else if (
         window.url_paths[0]?.toLocaleLowerCase() === 'action' &&
         window.url_paths[1]
     ) {

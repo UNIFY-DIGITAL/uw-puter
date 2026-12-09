@@ -277,6 +277,8 @@ export class PuterHomepageService extends PuterService {
                 this.config.disable_user_signup ||
                 this.config.gui_params?.disable_temp_users,
             ),
+            // The GUI never offers a sign-up the server would refuse.
+            disable_user_signup: Boolean(this.config.disable_user_signup),
             // Deployment-wide switch, or per user via the domain allowlist.
             teams_ui: await this.#teamsUiFor(actor),
             domain: this.config.domain,

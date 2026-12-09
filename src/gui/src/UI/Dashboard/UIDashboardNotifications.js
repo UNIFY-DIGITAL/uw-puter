@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2024-present Puter Technologies Inc.
+ * Modified by Unify Works, 2026-12 (see MODIFICATIONS.md).
  *
  * This file is part of Puter.
  *
@@ -33,6 +34,7 @@ import { showLocalBanner, startPushWorker } from '../../helpers/pushWorker.js';
 import { syncBrowserPush } from '../../helpers/pushSync.js';
 import { get_app_by_uid } from '../../helpers/getAppByUid.js';
 import launch_app from '../../helpers/launchApp.js';
+import { notificationsPanelPosition, topbarBottom } from './dashboardTopbar.js';
 import {
     badgeLabel,
     glyphKey,
@@ -655,20 +657,20 @@ export default function UIDashboardNotifications ({ $el_window, socket }) {
 
     const position = () => {
         if ( sheetMedia.matches ) {
-            $panel.css({ left: '', bottom: '', right: '', maxHeight: '' });
+            $panel.css({ left: '', top: '', bottom: '', right: '', maxHeight: '' });
             return;
         }
-        const rect = $trigger[0].getBoundingClientRect();
-        const width = $panel.outerWidth() || 380;
-        const gap = 10;
-        let left = rect.right + gap;
-        if ( left + width > window.innerWidth - gap ) left = Math.max(gap, window.innerWidth - width - gap);
-        // Bottom-aligned with the bell, growing upward — and no taller than
-        // the room above it, so a short window scrolls the list rather than
-        // pushing the header off the top.
-        const bottom = Math.max(gap, window.innerHeight - rect.bottom);
-        const maxHeight = Math.max(PANEL_MIN_HEIGHT, Math.min(PANEL_MAX_HEIGHT, window.innerHeight - bottom - gap));
-        $panel.css({ left: `${left}px`, bottom: `${bottom}px`, right: '', maxHeight: `${maxHeight}px` });
+        const barBottom = topbarBottom($el_window);
+        $panel.toggleClass('below-topbar', barBottom !== null);
+        // Too short a window scrolls the list rather than pushing its header out of view.
+        $panel.css(notificationsPanelPosition({
+            rect: $trigger[0].getBoundingClientRect(),
+            panelWidth: $panel.outerWidth() || 380,
+            viewport: { width: window.innerWidth, height: window.innerHeight },
+            minHeight: PANEL_MIN_HEIGHT,
+            maxHeight: PANEL_MAX_HEIGHT,
+            topbarBottom: barBottom,
+        }));
     };
 
     const focusables = () => $panel.find('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')

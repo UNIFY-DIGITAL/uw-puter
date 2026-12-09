@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2024-present Puter Technologies Inc.
+ * Modified by Unify Works, 2026-12 (see MODIFICATIONS.md).
  *
  * This file is part of Puter.
  *
@@ -29,7 +30,7 @@ import parse_shared_path, {
  * importantly direct app landings (`/app/<name>`), so they end up in the app
  * they came for instead of the dashboard.
  *
- * Standalone auth pages (`/action/login`, `/action/signup`, ...) have no page
+ * Standalone auth pages (`/login`, `/action/login`, `/action/signup`, ...) have no page
  * to return to, so they go to the root dashboard. Auth-flow query params
  * (`action`, `auth_error`) are stripped so the reload doesn't re-open the
  * auth window it just completed.
@@ -39,7 +40,7 @@ import parse_shared_path, {
 export const get_auth_redirect_url = () => {
     const url = new URL(window.location.href);
     const path_parts = url.pathname.split('/').filter(part => part);
-    if ( path_parts[0]?.toLowerCase() === 'action' ) {
+    if ( ['action', 'login'].includes(path_parts[0]?.toLowerCase()) ) {
         return '/';
     }
     if ( url.searchParams.has('auth_error') ) {

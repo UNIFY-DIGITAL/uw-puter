@@ -2,6 +2,7 @@
 /* eslint-disable @stylistic/indent */
 /**
  * Copyright (C) 2024-present Puter Technologies Inc.
+ * Modified by Unify Works, 2026-12 (see MODIFICATIONS.md).
  *
  * This file is part of Puter.
  *
@@ -58,6 +59,8 @@ import TabAccount from './TabAccount.js';
 import TabSecurity from './TabSecurity.js';
 import TabNotifications, { notificationsTabEnabled } from './TabNotifications.js';
 import teamBadgeHtml from './teamBadge.js';
+import { topbarBottom, topbarEnabled, userMenuPosition } from './dashboardTopbar.js';
+import { dashboardUrl, launcherRoutesEnabled } from '../../helpers/launcherRoutes.js';
 
 // Registry of built-in tabs
 const builtinTabs = () => [
@@ -107,11 +110,17 @@ async function UIDashboard (options) {
     // Home is reached via #home. Fall back to Apps for an unknown/absent route.
     const routeTab = window.dashboard_initial_route?.tab;
     const initialTabId = isKnownTabId(routeTab) ? routeTab : 'apps';
-    const sidebarCollapsed = localStorage.getItem('dashboard-sidebar-collapsed') === '1';
+    const topbar = topbarEnabled(window.gui_params);
+    const launcher = launcherRoutesEnabled(window.gui_params);
+    /** A tab's address, keeping the current query unless `search` is given. */
+    const urlOf = (tab, filePath = null, search = window.location.search) =>
+        dashboardUrl(tab, filePath, { launcher, pathname: window.location.pathname, search });
+    // The bar has nothing to collapse; the sidebar's saved choice stays for when it returns.
+    const sidebarCollapsed = ! topbar && localStorage.getItem('dashboard-sidebar-collapsed') === '1';
 
     let h = '';
 
-    h += '<div class="dashboard">';
+    h += `<div class="dashboard${topbar ? ' dashboard-topbar' : ''}">`;
 
         // Mobile sidebar toggle
         h += `<button class="dashboard-sidebar-toggle" aria-label="${html_encode(i18n('open_menu', [], false))}" aria-expanded="false">`;
@@ -126,7 +135,11 @@ async function UIDashboard (options) {
             // Sidebar header with logo and collapse toggle
             h += '<div class="dashboard-sidebar-header">';
                 h += '<div class="dashboard-sidebar-brand">';
-                    h += `<div class="dashboard-sidebar-logo"><img class="dashboard-sidebar-logo-light" src="${window.icons['logo.svg']}" alt="Puter"><img class="dashboard-sidebar-logo-dark" src="${window.icons['logo-white.svg']}" alt="Puter"><span>Puter</span></div>`;
+                    // In the top bar the logo leads home: the launcher's Apps.
+                    const logo = `<img class="dashboard-sidebar-logo-light" src="${window.icons['logo.svg']}" alt="Puter"><img class="dashboard-sidebar-logo-dark" src="${window.icons['logo-white.svg']}" alt="Puter"><span>Puter</span>`;
+                    h += topbar
+                        ? `<a class="dashboard-sidebar-logo dashboard-sidebar-home allow-native-ctxmenu" href="${launcher ? urlOf('apps', null, '') : '#apps'}" data-section="apps">${logo}</a>`
+                        : `<div class="dashboard-sidebar-logo">${logo}</div>`;
                     h += teamBadgeHtml(window.user);
                 h += '</div>';
                 h += `<button class="dashboard-sidebar-collapse-toggle" aria-label="${html_encode(i18n(sidebarCollapsed ? 'expand_sidebar' : 'collapse_sidebar', [], false))}" aria-expanded="${sidebarCollapsed ? 'false' : 'true'}">`;
@@ -147,7 +160,7 @@ async function UIDashboard (options) {
                     continue;
                 }
                 const isActive = tab.id === initialTabId ? ' active' : '';
-                const tabHref = `#${tab.id}`;
+                const tabHref = launcher ? urlOf(tab.id, null, '') : `#${tab.id}`;
                 h += `<a class="dashboard-sidebar-item allow-native-ctxmenu${isActive}" href="${tabHref}" data-section="${tab.id}" data-tooltip="${html_encode(tab.label)}"${isActive ? ' aria-current="page"' : ''}>`;
                     h += tab.icon;
                     h += tab.label;
@@ -222,13 +235,21 @@ async function UIDashboard (options) {
         // Consumed here like a share link: Files doesn't keep its folder in
         // the URL, so a path left there would be stale after the first move,
         // and Back or a reload would jump to it.
-        window.history.replaceState(null, document.title, `${window.location.pathname}${window.location.search}#files`);
+        window.history.replaceState(null, document.title, urlOf('files'));
     } else if ( window.dashboard_initial_route?.tab === 'files' && window.dashboard_initial_route?.shared ) {
         // A share link: open Shared, and pick out the items it names once
         // the listing is up. Consumed here, so a reload shows Files plainly.
         window.dashboard_initial_file_path = window.shared_path;
         window.dashboard_initial_shared_paths = window.dashboard_initial_route.shared;
         clear_shared_param('#files');
+        if ( launcher ) window.history.replaceState(null, document.title, urlOf('files'));
+    } else if ( launcher && ! sharedLinkNeedsLogin && ! /^\/app\//.test(window.location.pathname) ) {
+        // Puter's addresses (/, /dashboard, a #tab) and a /launcher/<tab> naming
+        // no tab read as the launcher's own.
+        const target = urlOf(initialTabId);
+        if ( window.location.pathname + window.location.search + window.location.hash !== target ) {
+            window.history.replaceState(null, document.title, target);
+        }
     }
 
     // Initialize all tabs
@@ -591,7 +612,7 @@ async function UIDashboard (options) {
                 filesTab.pushNavHistory?.(filePath);
                 filesTab.renderDirectory(filePath, { skipUrlUpdate: true });
             }
-            window.history.replaceState(null, document.title, `${window.location.pathname}${window.location.search}#files`);
+            window.history.replaceState(null, document.title, urlOf('files'));
             lastHandledHref = window.location.href;
         }
     };
@@ -599,6 +620,12 @@ async function UIDashboard (options) {
     // Listen for both hashchange and popstate to handle all navigation scenarios
     window.addEventListener('hashchange', handleRouteChange);
     window.addEventListener('popstate', handleRouteChange);
+
+    $el_window.on('click', '.dashboard-sidebar-home', function (e) {
+        if ( e.metaKey || e.ctrlKey || e.shiftKey ) return;
+        e.preventDefault();
+        $el_window.find('.dashboard-sidebar-item[data-section="apps"]').trigger('click');
+    });
 
     // Sidebar item click handler — only tab items ([data-section]); plain links
     // like the "Open Desktop" button navigate natively
@@ -626,12 +653,13 @@ async function UIDashboard (options) {
         document.querySelector('.dashboard-content').setAttribute('class', 'dashboard-content');
         document.querySelector('.dashboard-content').classList.add(section);
 
-        // Reflect the current tab in the hash. Root (no hash) defaults to Apps,
-        // but selecting any tab — including Apps — shows its #tab. Only push a
-        // new history entry when the hash actually changes, so re-clicking the
+        // Reflect the current tab in the address. Root (no hash) defaults to Apps,
+        // but selecting any tab — including Apps — shows its own. Only push a
+        // new history entry when the address actually changes, so re-clicking the
         // current tab doesn't stack duplicate entries that make Back a no-op.
-        if ( window.location.hash !== `#${section}` ) {
-            history.pushState(null, '', `#${section}`);
+        const tabUrl = urlOf(section);
+        if ( window.location.pathname + window.location.search + window.location.hash !== tabUrl ) {
+            history.pushState(null, '', tabUrl);
             lastHandledHref = window.location.href;
         }
 
@@ -956,10 +984,7 @@ async function UIDashboard (options) {
         UIContextMenu({
             id: 'dashboard-user-menu',
             parent_element: $btn[0],
-            position: {
-                top: pos.top - 8,
-                left: pos.left,
-            },
+            position: userMenuPosition(pos, topbarBottom($el_window)),
             items: menuItems,
             onClose: () => {
                 // Rotate chevron back to point downwards

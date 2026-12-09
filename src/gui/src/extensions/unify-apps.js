@@ -41,6 +41,7 @@
  */
 
 import { REMOVED_APPS_KV_KEY, parseRemovedApps } from '../UI/Dashboard/removedApps.js';
+import { appsButtonInTopbar } from '../UI/Dashboard/dashboardTopbar.js';
 
 const setting = (key) => (window.gui_params || {})[key] === true;
 const appUrl = (name) => `${location.origin}/app/${encodeURIComponent(name)}`;
@@ -62,6 +63,15 @@ const STYLE = `
 }
 #unify-apps-btn:hover, #unify-apps-btn[aria-expanded="true"] { height: 26px; color: #1d4ed8; }
 #unify-apps-btn:focus-visible { outline: 3px solid #93b4f5; outline-offset: 1px; }
+#unify-apps-btn.in-topbar {
+    position: static; width: 36px; height: 36px; border-radius: 8px; flex-shrink: 0;
+    color: var(--dashboard-text, #3b4250); background: none; box-shadow: none;
+    backdrop-filter: none; -webkit-backdrop-filter: none;
+}
+#unify-apps-btn.in-topbar svg { width: 18px; height: 18px; }
+#unify-apps-btn.in-topbar[aria-expanded="true"] { background: var(--dashboard-hover, #eef2fb); }
+@media (hover: hover) { #unify-apps-btn.in-topbar:hover { height: 36px; background: var(--dashboard-hover, #eef2fb); } }
+#unify-apps-panel.below-topbar { transform: none; }
 #unify-apps-panel {
     position: fixed; top: 34px; left: 50%; transform: translateX(-50%); z-index: 2147483001;
     width: min(380px, calc(100vw - 24px)); max-height: min(560px, calc(100vh - 60px));
@@ -161,6 +171,15 @@ function render () {
 function open () {
     panel.hidden = false;
     btn.setAttribute('aria-expanded', 'true');
+    // Under the dashboard's top bar, right edges aligned with the button; else centred.
+    const bar = btn.classList.contains('in-topbar') && btn.closest('.dashboard-sidebar');
+    panel.classList.toggle('below-topbar', !! bar);
+    if ( bar ) {
+        const r = btn.getBoundingClientRect();
+        Object.assign(panel.style, { top: `${bar.getBoundingClientRect().bottom + 6}px`, left: 'auto', right: `${Math.max(12, innerWidth - r.right)}px` });
+    } else {
+        Object.assign(panel.style, { top: '', left: '', right: '' });
+    }
     search.value = '';
     render();
     if ( ! apps && ! loading ) refreshApps().then(render);
@@ -237,9 +256,29 @@ function mount () {
         const show = signedIn();
         if ( btn.hidden === show ) btn.hidden = ! show;
         if ( ! show ) close();
+        placeButton();
     };
     sync();
     setInterval(sync, 1000);
+    addEventListener('resize', placeButton);
+}
+
+// In the dashboard's top bar when it shows one (wide screens), else floating.
+function placeButton () {
+    const bar = document.querySelector('.dashboard-topbar .dashboard-user-options');
+    const topbar = !! bar && matchMedia('(min-width: 769px)').matches;
+    const inTopbar = appsButtonInTopbar({ topbar, appWindowShown: appWindowShown() });
+    const home = inTopbar ? bar : document.body;
+    if ( btn.parentNode === home ) return;
+    close();
+    btn.classList.toggle('in-topbar', inTopbar);
+    if ( inTopbar ) bar.prepend(btn);
+    else document.body.append(btn);
+}
+
+// An app's window shown over the dashboard covers its top bar.
+function appWindowShown () {
+    return [...document.querySelectorAll('.window.window-app')].some((w) => w.offsetWidth > 0 && getComputedStyle(w).visibility !== 'hidden');
 }
 
 // ---------------------------------------------------------------- tiles in new tabs
