@@ -54,19 +54,83 @@ const decode = (raw) => {
     }
 };
 
+export const ACCOUNT_PAGES = Object.freeze({
+    '': 'home',
+    usage: 'usage',
+    profile: 'account',
+    security: 'security',
+});
+
+/** The sections the Account app is made of, in its menu's order. */
+export const ACCOUNT_SECTIONS = Object.freeze(Object.values(ACCOUNT_PAGES));
+
+/** Where Desktop View goes. */
+export const DESKTOP_VIEW_APP_URL = '/app/desktop-view';
+
+/** The built-in app that shows a launcher section, or null for the Apps grid. */
+export function builtinAppOfSection (section) {
+    if ( ACCOUNT_SECTIONS.includes(section) ) return 'account';
+    if ( section === 'files' ) return 'files';
+    return null;
+}
+
 /**
- * The tab (and Files' folder) an address names: /launcher/<tab>[/<folder>],
- * or a hash (#files/alice/Documents) on any dashboard page. Apps by default.
+ * The address of a built-in app's own page: /launcher for Apps, /apps/... for
+ * Account and Files, /launcher/<section> for any other.
+ * @param {string} [section]
+ * @param {string|null} [filePath] a folder, for Files
+ * @returns {string}
+ */
+export function launcherUrl (section, filePath = null) {
+    if ( ! section || section === 'apps' ) return '/launcher';
+    if ( section === 'files' ) {
+        const segments = (filePath || '').split('/').filter(Boolean).map(encodeURIComponent);
+        return segments.length ? `/apps/files/${segments.join('/')}` : '/apps/files';
+    }
+    const page = Object.keys(ACCOUNT_PAGES).find(k => ACCOUNT_PAGES[k] === section);
+    if ( page !== undefined ) return page ? `/apps/account/${page}` : '/apps/account';
+    return `/launcher/${encodeURIComponent(section)}`;
+}
+
+/** Whether a path is one of the launcher's own: /launcher[/...] or /apps/<name>[/...]. */
+export function isLauncherPath (pathname) {
+    return /^\/launcher(\/|$)/i.test(pathname) || /^\/apps\/[^/]+/i.test(pathname);
+}
+
+/** Whether a path is Desktop View's old launcher address, which opens the app. */
+export function isDesktopViewPath (pathname) {
+    return /^\/apps\/desktop-view(er)?\/?$/i.test(pathname);
+}
+
+/**
+ * The tab (and Files' folder) an address names: /apps/account[/<page>],
+ * /apps/files[/<folder>], /launcher/<tab>[/<folder>], or a hash
+ * (#files/alice/Documents) on any dashboard page. Apps by default.
  * @param {{ pathname: string, hash: string }} location
  * @returns {{ tab: string, path: string | null }}
  */
 export function parseDashboardRoute ({ pathname, hash }) {
-    const pathParts = pathname.split('/').filter(Boolean);
+    const pathParts = String(pathname || '').split('/').filter(Boolean).map(decode);
+    const head = pathParts[0]?.toLowerCase();
+
+    if ( head === 'apps' && pathParts.length > 1 ) {
+        const app = pathParts[1].toLowerCase();
+        if ( app === 'account' || app === 'accounts' ) {
+            const page = (pathParts[2] || '').toLowerCase();
+            const section = Object.hasOwn(ACCOUNT_PAGES, page) ? ACCOUNT_PAGES[page] : 'home';
+            return { tab: section, path: null };
+        }
+        if ( app === 'files' ) {
+            return { tab: 'files', path: pathParts.length > 2 ? `/${pathParts.slice(2).join('/')}` : null };
+        }
+        return { tab: 'apps', path: null };
+    }
+
     let parts;
-    if ( pathParts[0]?.toLowerCase() === 'launcher' && pathParts.length > 1 ) {
-        parts = pathParts.slice(1).map(decode);
+    if ( head === 'launcher' && pathParts.length > 1 ) {
+        parts = pathParts.slice(1);
     } else {
-        const tail = decode(hash.slice(1));
+        const tail = decode(String(hash || '').slice(1));
         if ( ! tail ) return { tab: 'apps', path: null };
         parts = tail.split('/').filter(Boolean);
     }
@@ -75,4 +139,8 @@ export function parseDashboardRoute ({ pathname, hash }) {
         return { tab: 'files', path: `/${parts.slice(1).join('/')}` };
     }
     return { tab: tab || 'apps', path: null };
+}
+
+export function parseLauncherRoute (pathname, hash = '') {
+    return parseDashboardRoute({ pathname, hash });
 }

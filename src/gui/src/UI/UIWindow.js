@@ -4319,7 +4319,7 @@ let dashboard_url_app = null;
 // used by pop_dashboard_app_url's watchdog to repair the address bar when
 // a back() failed to consume the app's entry. Recaptured on every push
 // made FROM the dashboard route (not on pushes stacking app over app) so
-// it tracks the tab hash the user actually left. '/' — the same route the
+// it tracks the tab the user actually left. '/launcher' — the same route the
 // deep-link handler slots underneath — is the fallback if no push ever
 // captured it.
 let dashboard_url_base = null;
@@ -4485,7 +4485,7 @@ function pop_dashboard_app_url (app_name, options) {
         // restores nothing, which is exactly what to_dashboard asks for.
         dashboard_pop_to_dashboard = false;
         if ( dashboard_app_url_current() !== app_name ) return;
-        window.history.replaceState(null, '', dashboard_url_base || '/');
+        window.history.replaceState(null, '', dashboard_url_base || '/launcher');
         dashboard_url_app = null;
         if ( window.dashboard_base_title !== undefined ) {
             document.title = window.dashboard_base_title;
@@ -4595,7 +4595,7 @@ window.addEventListener('popstate', () => {
         // launcher minimized and show the dashboard. Rewriting the entry
         // (rather than traversing again) keeps this to the single hop the
         // close already issued.
-        window.history.replaceState(null, '', dashboard_url_base || '/');
+        window.history.replaceState(null, '', dashboard_url_base || '/launcher');
         dashboard_url_app = null;
         if ( window.dashboard_base_title !== undefined ) {
             document.title = window.dashboard_base_title;
@@ -4753,8 +4753,14 @@ function record_drawer_intro_seen () {
  * The drawer is a CHILD of the window element, so it shows/hides/scales with
  * the window for free (minimize morphs, display:none, fullscreen requests
  * from the iframe hide it via the browser's own fullscreen stacking).
+ *
+ * Without a window (el_window null), the same drawer serves a whole page —
+ * the desktop as Desktop View: options.host is where it goes,
+ * options.on_minimize / on_close what its buttons do, options.class_name a
+ * variant class.
+ * Returns the drawer element.
  */
-function attach_dashboard_app_drawer (el_window, options) {
+export function attach_dashboard_app_drawer (el_window, options) {
     const app_name = options.app;
     // A data: icon needs no fetch — use it as-is. A URL icon is a cold
     // fetch the user can watch mid-intro: prefer the same bitmap a
@@ -4783,7 +4789,7 @@ function attach_dashboard_app_drawer (el_window, options) {
     // dashboard.css), so DOM order doesn't affect the visuals. `has-feedback`
     // widens the surface so the extra control doesn't clip the close button.
     const $drawer = $(`
-        <div class="dashboard-app-drawer collapsed${feedback_enabled ? ' has-feedback' : ''}">
+        <div class="dashboard-app-drawer collapsed${feedback_enabled ? ' has-feedback' : ''}${options.class_name ? ` ${options.class_name}` : ''}">
             <button type="button" class="dashboard-app-drawer-toggle" aria-expanded="false" title="App controls" aria-label="App controls">
                 <span class="dashboard-app-drawer-grabber" aria-hidden="true"></span>
             </button>
@@ -4885,7 +4891,7 @@ function attach_dashboard_app_drawer (el_window, options) {
     // mousemove refreshes; a tap with no mousemove since a dashboard click
     // (touch, restored windows) would re-raise the dashboard OVER the app.
     $drawer.on('mousedown', () => {
-        setTimeout(() => $(el_window).focusWindow(), 0);
+        if ( el_window ) setTimeout(() => $(el_window).focusWindow(), 0);
     });
 
     // The grabber is the drawer's one toggle: opens it when shut, shuts
@@ -4911,11 +4917,13 @@ function attach_dashboard_app_drawer (el_window, options) {
     $drawer.find('.dashboard-app-drawer-minimize').on('click', function (e) {
         e.stopPropagation();
         collapse();
-        minimize_window(el_window);
+        if ( options.on_minimize ) options.on_minimize();
+        else minimize_window(el_window);
     });
     $drawer.find('.dashboard-app-drawer-close').on('click', function (e) {
         e.stopPropagation();
-        $(el_window).close();
+        if ( options.on_close ) options.on_close();
+        else $(el_window).close();
     });
     // Opens the feedback dialog for THIS app. Identify it by uid when we
     // have one (unique, unspoofable) and fall back to the name; the dialog
@@ -4933,9 +4941,9 @@ function attach_dashboard_app_drawer (el_window, options) {
     // intro already ran on open, and a restore should bring back the app,
     // not the chrome. (Minimize collapses too, but the Back-button path
     // hides the window without touching the drawer.)
-    el_window._dashboard_drawer_collapse = collapse;
+    if ( el_window ) el_window._dashboard_drawer_collapse = collapse;
 
-    $(el_window).append($drawer);
+    $(options.host || el_window).append($drawer);
 
     // The intro flash, gated by exposure decay. The stored count is raced
     // against a short cap: the first drawer of a session may not have it
@@ -4965,6 +4973,8 @@ function attach_dashboard_app_drawer (el_window, options) {
         // A flash nobody could see taught nothing — don't count it.
         if ( document.visibilityState !== 'hidden' ) record_intro_once();
     }));
+
+    return drawer;
 }
 
 /**

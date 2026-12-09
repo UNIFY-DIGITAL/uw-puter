@@ -42,7 +42,8 @@ const TabAccount = {
 
         // Profile section header
         h += '<div class="dashboard-section-header">';
-        h += `<h2>${ i18n('account') }</h2>`;
+        // Named as Account's menu names it (Profile).
+        h += `<h2>${ i18n('profile') }</h2>`;
         h += `<p>${i18n('account_subtitle')}</p>`;
         h += '</div>';
 

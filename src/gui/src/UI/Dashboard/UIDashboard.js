@@ -60,7 +60,9 @@ import TabSecurity from './TabSecurity.js';
 import TabNotifications, { notificationsTabEnabled } from './TabNotifications.js';
 import teamBadgeHtml from './teamBadge.js';
 import { topbarBottom, topbarEnabled, userMenuPosition } from './dashboardTopbar.js';
-import { dashboardUrl, launcherRoutesEnabled } from '../../helpers/launcherRoutes.js';
+import { builtinAppOfSection, dashboardUrl, launcherRoutesEnabled } from '../../helpers/launcherRoutes.js';
+import { builtinAppIdentity } from './builtinApps.js';
+import { setTabIdentity, restoreTabIdentity } from '../../helpers/tabIdentity.js';
 
 // Registry of built-in tabs
 const builtinTabs = () => [
@@ -218,6 +220,13 @@ async function UIDashboard (options) {
         $item.addClass('active').attr('aria-current', 'page');
     };
 
+    const syncBuiltinTabIdentity = (section) => {
+        const appMode = window.location.pathname.startsWith('/apps/');
+        const builtin = appMode ? builtinAppIdentity(builtinAppOfSection(section)) : null;
+        if ( builtin ) setTabIdentity(builtin.title, builtin.icon);
+        else restoreTabIdentity();
+    };
+
     // Remove `?ref=...` from the URL, keeping the path and tab hash (mirrors
     // UIDesktop). Replaced, not pushed, so Back leaves the dashboard.
     if ( window.url_query_params?.has('ref') ) {
@@ -243,7 +252,7 @@ async function UIDashboard (options) {
         window.dashboard_initial_shared_paths = window.dashboard_initial_route.shared;
         clear_shared_param('#files');
         if ( launcher ) window.history.replaceState(null, document.title, urlOf('files'));
-    } else if ( launcher && ! sharedLinkNeedsLogin && ! /^\/app\//.test(window.location.pathname) ) {
+    } else if ( launcher && ! sharedLinkNeedsLogin && ! /^\/(app|apps)\//.test(window.location.pathname) ) {
         // Puter's addresses (/, /dashboard, a #tab) and a /launcher/<tab> naming
         // no tab read as the launcher's own.
         const target = urlOf(initialTabId);
@@ -531,6 +540,7 @@ async function UIDashboard (options) {
                 }
             }
         }
+        syncBuiltinTabIdentity(initialTabId);
     }
 
     if ( sharedLinkNeedsLogin ) {
@@ -600,6 +610,7 @@ async function UIDashboard (options) {
         if ( activeTab?.onActivate ) {
             activeTab.onActivate($el_window);
         }
+        syncBuiltinTabIdentity(tab);
 
         // Scroll content area to top
         $el_window.find('.dashboard-content').scrollTop(0);
@@ -662,6 +673,7 @@ async function UIDashboard (options) {
             history.pushState(null, '', tabUrl);
             lastHandledHref = window.location.href;
         }
+        syncBuiltinTabIdentity(section);
 
         // Scroll content area to top
         $el_window.find('.dashboard-content').scrollTop(0);

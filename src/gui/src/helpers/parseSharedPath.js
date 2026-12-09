@@ -26,13 +26,13 @@ export const SHARE_RECIPIENT_PARAM = 'user_uuid';
 const UID_PATTERN =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Put `params` in the address bar in place of the current query. */
-function replace_query (params, hash) {
+/** Put `params` in the address bar in place of the current query (and path, if given). */
+function replace_query (params, hash, pathname = window.location.pathname) {
     const rest = params.toString();
     window.history.replaceState(
         null,
         document.title,
-        `${window.location.pathname || '/'}${rest ? `?${rest}` : ''}${hash || ''}`,
+        `${pathname || '/'}${rest ? `?${rest}` : ''}${hash || ''}`,
     );
 }
 
@@ -40,12 +40,13 @@ function replace_query (params, hash) {
  * Take `?shared=` off the address bar so a reload doesn't act on it again.
  *
  * @param {string} [hash] - What to leave after the `#`; the current hash if omitted
+ * @param {string} [pathname] - The path to leave; the current path if omitted
  */
-export function clear_shared_param (hash = window.location.hash) {
+export function clear_shared_param (hash = window.location.hash, pathname = window.location.pathname) {
     const params = new URLSearchParams(window.location.search);
     params.delete(SHARED_PATH_PARAM);
     params.delete(SHARE_RECIPIENT_PARAM);
-    replace_query(params, hash);
+    replace_query(params, hash, pathname);
 }
 
 /**

@@ -961,6 +961,7 @@ body {
     --myapps-gap-y: 32px;
     --myapps-dots-h: 28px;
     --myapps-icon-size: 56px;
+    max-width: calc(7 * var(--myapps-tile-w) + 6 * var(--myapps-gap-x) + 8px);
 }
 
 .myapps-search-wrap {

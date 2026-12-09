@@ -138,6 +138,12 @@ export class HomepageController extends PuterController {
         };
         router.get('/launcher', {}, launcherPage);
         router.get('/launcher/*splat', {}, launcherPage);
+        router.get('/apps/*splat', {}, (req, res) => {
+            if (launcherRoutes() && !signedIn(req)) {
+                return res.redirect(302, '/login');
+            }
+            return sendShell(req, res);
+        });
 
         router.get('/settings', {}, (req, res) => sendShell(req, res));
         router.get('/settings/*splat', {}, (req, res) => sendShell(req, res));

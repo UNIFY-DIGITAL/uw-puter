@@ -42,11 +42,12 @@
 
 import { REMOVED_APPS_KV_KEY, parseRemovedApps } from '../UI/Dashboard/removedApps.js';
 import { appsButtonInTopbar } from '../UI/Dashboard/dashboardTopbar.js';
+import { builtinAppTiles } from '../UI/Dashboard/builtinApps.js';
 
 const setting = (key) => (window.gui_params || {})[key] === true;
 const appUrl = (name) => `${location.origin}/app/${encodeURIComponent(name)}`;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const signedIn = () => !!document.querySelector('.window-dashboard');
+const signedIn = () => !!document.querySelector('.window-dashboard') || document.body.classList.contains('desktop-view');
 
 const GRID = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="currentColor">'
     + [5, 12, 19].map((y) => [5, 12, 19].map((x) => `<circle cx="${x}" cy="${y}" r="2.1"/>`).join('')).join('')
@@ -145,7 +146,12 @@ async function loadApps () {
 }
 
 function refreshApps () {
-    loading = loadApps().then((list) => { apps = list; }).catch((e) => {
+    // The launcher's own apps (Account, Files) are listed too, at their own addresses.
+    const builtins = () => builtinAppTiles(location.origin).map((a) => ({ name: a.name, title: a.title, icon: a.iconUrl, url: a.builtinUrl }));
+    loading = loadApps().then((list) => {
+        const names = new Set(list.map((a) => a.name));
+        apps = [...list, ...builtins().filter((a) => ! names.has(a.name))].sort((a, b) => a.title.localeCompare(b.title));
+    }).catch((e) => {
         console.warn('[unify-apps] could not list apps:', e);
     }).finally(() => { loading = null; });
     return loading;
@@ -163,7 +169,7 @@ function render () {
     }
     const shown = apps.filter((a) => ! q || a.title.toLowerCase().includes(q) || a.name.toLowerCase().includes(q));
     grid.innerHTML = shown.length
-        ? shown.map((a) => `<a href="${esc(appUrl(a.name))}" target="_blank" rel="noopener" data-app="${esc(a.name)}" title="Open ${esc(a.title)} in a new tab">
+        ? shown.map((a) => `<a href="${esc(a.url || appUrl(a.name))}" target="_blank" rel="noopener" data-app="${esc(a.name)}" title="Open ${esc(a.title)} in a new tab">
             <img src="${esc(a.icon)}" alt="" draggable="false"><span>${esc(a.title)}</span></a>`).join('')
         : '<div class="unify-apps-empty">No app matches.</div>';
 }

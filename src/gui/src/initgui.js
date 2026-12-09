@@ -101,7 +101,15 @@ import {
     runsUserAppTokenExchange,
 } from './util/popupAuth.js';
 import { verifyOidcPopupReturn } from './util/popupOidcReturn.js';
-import { parseDashboardRoute as parseLauncherRoute } from './helpers/launcherRoutes.js';
+import {
+    DESKTOP_VIEW_APP_URL,
+    isDesktopViewPath,
+    isLauncherPath,
+    launcherUrl,
+    parseDashboardRoute as parseLauncherRoute,
+} from './helpers/launcherRoutes.js';
+import { DESKTOP_VIEW_APP, unavailableApps } from './helpers/appAccess.js';
+import { attachDesktopViewDrawer, isDesktopViewPage } from './UI/desktopViewDrawer.js';
 
 /**
  * A share email names the account it went to. When another account is open,
@@ -238,6 +246,13 @@ const postAuthActions = async (action) => {
     // Load desktop, only if we're not embedded in a popup and not on the dashboard page
     // -------------------------------------------------------------------------------------
     if ( !window.embedded_in_popup && !window.is_dashboard_mode ) {
+        if ( isDesktopViewPage(window.location.pathname) ) {
+            if ( (await unavailableApps()).has(DESKTOP_VIEW_APP) ) {
+                window.location.replace(DESKTOP_VIEW_APP_URL);
+                return;
+            }
+            attachDesktopViewDrawer();
+        }
         if ( window.is_fullpage_mode ) {
             // In fullpage mode, skip loading desktop items and background
             UIDesktop({});
@@ -267,6 +282,15 @@ const postAuthActions = async (action) => {
             }
         });
         const el_dashboard_promise = UIDashboard();
+        const landing_app = window.url_paths[0]?.toLocaleLowerCase() === 'app' ? window.url_paths[1]?.toLowerCase() : null;
+        const landing_refused = !! landing_app && (await unavailableApps()).has(landing_app);
+        if ( landing_refused ) {
+            window.history.replaceState(null, '', '/launcher');
+            UIAlert({ message: i18n('app_not_available') });
+        } else if ( landing_app === DESKTOP_VIEW_APP ) {
+            window.location.replace('/desktop' + window.location.search);
+            return;
+        }
         // Direct landing on /app/<name>: open the app in the dashboard the
         // same way a tile launch does. The dashboard's route is slotted
         // underneath first (replaceState) and the launch re-claims
@@ -275,6 +299,7 @@ const postAuthActions = async (action) => {
         // the auto-launch, mirroring the desktop URL-launch flow.)
         if ( window.url_paths[0]?.toLocaleLowerCase() === 'app'
             && window.url_paths[1]
+            && ! landing_refused
             && ! window.url_query_params.has('c') ) {
             const app_name = window.url_paths[1];
             // any query param that doesn't start with 'puter.' is passed
@@ -1168,7 +1193,10 @@ if (jQuery) {
         search_params.has('download');
     const is_dashboard_alias =
         pathname === '/dashboard' || pathname === '/dashboard/';
-    const is_launcher = /^\/launcher(\/|$)/.test(pathname);
+    if (isDesktopViewPath(pathname)) {
+        window.location.replace(DESKTOP_VIEW_APP_URL + window.location.search);
+    }
+    const is_launcher = isLauncherPath(pathname);
     const is_app_landing = /^\/app\/[^/]+\/?$/.test(pathname);
     if (is_dashboard_alias || is_launcher || ((pathname === '/' || is_app_landing) && !needs_desktop_at_root)) {
         window.is_dashboard_mode = true;
@@ -1193,8 +1221,9 @@ function parseDashboardRoute() {
     return parseLauncherRoute(window.location);
 }
 
-// Make parseDashboardRoute available globally for hashchange handler
+// Make parseDashboardRoute and launcher_url available globally for hashchange/routing handlers
 window.parseDashboardRoute = parseDashboardRoute;
+window.launcher_url = launcherUrl;
 
 /**
  * Display text for an auth error redirect (`?auth_error=1&message=<code>`).

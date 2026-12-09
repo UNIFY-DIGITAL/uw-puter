@@ -21,6 +21,8 @@
 import UIContextMenu from '../UIContextMenu.js';
 import UIAlert from '../UIAlert.js';
 import launch_app from '../../helpers/launchApp.js';
+import { BUILTIN_APP_NAMES, builtinAppTiles } from './builtinApps.js';
+import { unavailableApps } from '../../helpers/appAccess.js';
 import { developerAppName } from '../../helpers/developerApp.js';
 import revokeAppSessions from '../../helpers/revokeAppSessions.js';
 import { begin_dashboard_tile_launch, settle_dashboard_tile_launch } from '../UIWindow.js';
@@ -62,10 +64,10 @@ const APP_NAMES_NO_UNINSTALL = new Set([
     'dev-center',
     'app-center',
 ]);
-/** Whether an app's tile offers Uninstall: not Puter's own, nor the server's developer app. */
+/** Whether an app's tile offers Uninstall: not Puter's own, the server's developer app, nor the launcher's built-in apps. */
 const isUninstallable = (name) => {
     const lower = (name || '').toLowerCase();
-    return !APP_NAMES_NO_UNINSTALL.has(lower) && lower !== developerAppName();
+    return !APP_NAMES_NO_UNINSTALL.has(lower) && lower !== developerAppName() && !BUILTIN_APP_NAMES.includes(lower);
 };
 
 // -- Add-an-app tile --
@@ -205,6 +207,8 @@ const REORDER_BTN_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentCo
 function resolveTileDisplay (app) {
     let title = (app.title || app.name || '').trim();
     let targetLink = '';
+
+    if ( app.builtinUrl ) return { title, targetLink: app.builtinUrl };
 
     const appUid = app.uid || app.uuid;
     if (
@@ -1375,7 +1379,7 @@ const TabApps = {
             if ( $('.context-menu').length ) return;
             // So does a dialog over the grid: the notifications panel, an
             // account dialog, the touch action sheet, or the phone drawer.
-            if ( $('.dashboard-notifications-panel.open, .dashboard-dialog-overlay, .context-menu-modal-backdrop, .dashboard-sidebar.open').length ) return;
+            if ( $('.dashboard-notifications-panel.open, .dashboard-dialog-overlay, .context-menu-modal-backdrop').length ) return;
 
             const $panelGrid = $el_window.find('.myapps-group-panel-grid');
             const pageTiles = ($panelGrid.length
@@ -3377,7 +3381,7 @@ const TabApps = {
                 return { apps: all, complete: true };
             };
 
-            const [installedResult, fetchedLaunchData, savedOrderRaw, removedAppsRaw, groupsRaw] = await Promise.all([
+            const [installedResult, fetchedLaunchData, savedOrderRaw, removedAppsRaw, groupsRaw, unavailable] = await Promise.all([
                 fetchAllInstalledApps(),
                 // The recommended list only adds tiles: if it fails (network,
                 // a proxy's HTML error page), the installed apps still show,
@@ -3386,6 +3390,7 @@ const TabApps = {
                 puter.kv.get(APPS_ORDER_KV_KEY).catch(() => KV_READ_FAILED),
                 puter.kv.get(REMOVED_APPS_KV_KEY).catch(() => KV_READ_FAILED),
                 puter.kv.get(APP_GROUPS_KV_KEY).catch(() => KV_READ_FAILED),
+                unavailableApps({ fresh: true }),
             ]);
 
             const installedApps = installedResult.apps;
@@ -3475,6 +3480,19 @@ const TabApps = {
                     seen.add(app.name);
                     merged.push({ ...app });
                 }
+            }
+
+            // The launcher's own apps, after the organisation's.
+            for ( const app of builtinAppTiles(window.location.origin) ) {
+                if ( seen.has(app.name) ) continue;
+                seen.add(app.name);
+                merged.push(app);
+            }
+
+            // Not the suite apps an administrator keeps from this person,
+            // even those Puter still counts as installed for them.
+            for ( let i = merged.length - 1; i >= 0; i-- ) {
+                if ( unavailable.has(String(merged[i].name).toLowerCase()) ) merged.splice(i, 1);
             }
 
             // Overlay the user's saved ordering (if any). New apps are appended

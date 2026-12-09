@@ -1352,10 +1352,11 @@ async function UIDesktop (options) {
         }
     }
     //--------------------------------------------------------------------------------------
-    // /settings redirects to /dashboard
+    // /settings is Account (/apps/account), in this tab: a new tab opened
+    // without a click is a popup the browser blocks.
     //--------------------------------------------------------------------------------------
     else if ( window.url_paths[0]?.toLocaleLowerCase() === 'settings' ) {
-        window.open('/dashboard/#home', '_blank');
+        window.location.replace(window.launcher_url('home'));
     }
     // ---------------------------------------------
     // Run apps from insta-login URL
@@ -2290,7 +2291,7 @@ $(document).on('click', '.user-options-menu-btn', async function (e) {
                 html: i18n('settings'),
                 id: 'settings',
                 onClick: async function () {
-                    window.open('/dashboard/#home', '_blank');
+                    window.open(window.launcher_url('home'), '_blank');
                 },
             },
             //--------------------------------------------------
@@ -2377,7 +2378,7 @@ $(document).on('click', '.search-btn', function () {
 });
 
 $(document).on('click', '.toolbar-puter-logo', function () {
-    window.open('/dashboard/#home', '_blank');
+    window.open(window.launcher_url('home'), '_blank');
 });
 
 $(document).on('click', '.user-options-create-account-btn', async function (e) {

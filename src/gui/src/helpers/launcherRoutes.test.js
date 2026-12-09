@@ -19,7 +19,15 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { dashboardUrl, launcherRoutesEnabled, parseDashboardRoute } from './launcherRoutes.js';
+import {
+    builtinAppOfSection,
+    dashboardUrl,
+    isDesktopViewPath,
+    isLauncherPath,
+    launcherRoutesEnabled,
+    launcherUrl,
+    parseDashboardRoute,
+} from './launcherRoutes.js';
 
 describe('launcherRoutesEnabled', () => {
     it('is on only when gui_params.launcher_routes is true', () => {
@@ -85,5 +93,37 @@ describe('parseDashboardRoute', () => {
     it('keeps a malformed escape as it is instead of failing', () => {
         expect(route('/', '#100%')).toEqual({ tab: '100%', path: null });
         expect(route('/launcher/files/100%')).toEqual({ tab: 'files', path: '/100%' });
+    });
+
+    it('reads built-in app routes for Account and Files', () => {
+        expect(route('/apps/account')).toEqual({ tab: 'home', path: null });
+        expect(route('/apps/account/usage')).toEqual({ tab: 'usage', path: null });
+        expect(route('/apps/account/profile')).toEqual({ tab: 'account', path: null });
+        expect(route('/apps/account/security')).toEqual({ tab: 'security', path: null });
+        expect(route('/apps/files')).toEqual({ tab: 'files', path: null });
+        expect(route('/apps/files/alice/My%20Docs')).toEqual({ tab: 'files', path: '/alice/My Docs' });
+    });
+});
+
+describe('launcherUrl & path helpers', () => {
+    it('maps built-in apps to /apps/... and Apps to /launcher', () => {
+        expect(launcherUrl('apps')).toBe('/launcher');
+        expect(launcherUrl('home')).toBe('/apps/account');
+        expect(launcherUrl('usage')).toBe('/apps/account/usage');
+        expect(launcherUrl('account')).toBe('/apps/account/profile');
+        expect(launcherUrl('security')).toBe('/apps/account/security');
+        expect(launcherUrl('files')).toBe('/apps/files');
+        expect(launcherUrl('files', '/alice/My Docs')).toBe('/apps/files/alice/My%20Docs');
+    });
+
+    it('identifies built-in app sections and launcher/desktop-view paths', () => {
+        expect(builtinAppOfSection('home')).toBe('account');
+        expect(builtinAppOfSection('files')).toBe('files');
+        expect(builtinAppOfSection('apps')).toBeNull();
+        expect(isLauncherPath('/launcher')).toBe(true);
+        expect(isLauncherPath('/apps/account')).toBe(true);
+        expect(isDesktopViewPath('/apps/desktop-view')).toBe(true);
+        expect(isDesktopViewPath('/apps/desktop-viewer')).toBe(true);
+        expect(isDesktopViewPath('/desktop')).toBe(false);
     });
 });
