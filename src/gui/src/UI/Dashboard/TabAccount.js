@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2024-present Puter Technologies Inc.
+ * Modified by Unify Works, 2026-12 (see MODIFICATIONS.md).
  *
  * This file is part of Puter.
  *
@@ -42,8 +43,8 @@ const TabAccount = {
 
         // Profile section header
         h += '<div class="dashboard-section-header">';
-        // Named as Account's menu names it (Profile).
-        h += `<h2>${ i18n('profile') }</h2>`;
+        // Named as Account's menu names it (Profile), with the launcher apps.
+        h += `<h2>${ i18n(window.gui_params?.launcher_apps === true ? 'profile' : 'account') }</h2>`;
         h += `<p>${i18n('account_subtitle')}</p>`;
         h += '</div>';
 

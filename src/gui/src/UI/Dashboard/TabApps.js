@@ -22,6 +22,7 @@ import UIContextMenu from '../UIContextMenu.js';
 import UIAlert from '../UIAlert.js';
 import launch_app from '../../helpers/launchApp.js';
 import { BUILTIN_APP_NAMES, builtinAppTiles } from './builtinApps.js';
+import { launcherAppsEnabled } from '../../helpers/launcherRoutes.js';
 import { unavailableApps } from '../../helpers/appAccess.js';
 import { developerAppName } from '../../helpers/developerApp.js';
 import revokeAppSessions from '../../helpers/revokeAppSessions.js';
@@ -67,7 +68,8 @@ const APP_NAMES_NO_UNINSTALL = new Set([
 /** Whether an app's tile offers Uninstall: not Puter's own, the server's developer app, nor the launcher's built-in apps. */
 const isUninstallable = (name) => {
     const lower = (name || '').toLowerCase();
-    return !APP_NAMES_NO_UNINSTALL.has(lower) && lower !== developerAppName() && !BUILTIN_APP_NAMES.includes(lower);
+    return !APP_NAMES_NO_UNINSTALL.has(lower) && lower !== developerAppName()
+        && !(launcherAppsEnabled(window.gui_params) && BUILTIN_APP_NAMES.includes(lower));
 };
 
 // -- Add-an-app tile --
@@ -1379,7 +1381,7 @@ const TabApps = {
             if ( $('.context-menu').length ) return;
             // So does a dialog over the grid: the notifications panel, an
             // account dialog, the touch action sheet, or the phone drawer.
-            if ( $('.dashboard-notifications-panel.open, .dashboard-dialog-overlay, .context-menu-modal-backdrop').length ) return;
+            if ( $('.dashboard-notifications-panel.open, .dashboard-dialog-overlay, .context-menu-modal-backdrop, .dashboard-sidebar.open').length ) return;
 
             const $panelGrid = $el_window.find('.myapps-group-panel-grid');
             const pageTiles = ($panelGrid.length
@@ -3483,7 +3485,7 @@ const TabApps = {
             }
 
             // The launcher's own apps, after the organisation's.
-            for ( const app of builtinAppTiles(window.location.origin) ) {
+            for ( const app of launcherAppsEnabled(window.gui_params) ? builtinAppTiles(window.location.origin) : [] ) {
                 if ( seen.has(app.name) ) continue;
                 seen.add(app.name);
                 merged.push(app);

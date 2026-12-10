@@ -1,10 +1,30 @@
+/*
+ * Copyright (C) 2026 Unify Works.
+ * Unify Works modification (see MODIFICATIONS.md).
+ *
+ * This file is part of Puter, as modified by Unify Works.
+ *
+ * It is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
 /**
  * The launcher's built-in apps: tiles in the Apps grid (and the apps panel)
  * for parts of the launcher itself, each opening its own address in a new tab
  * like any other app. They can't be uninstalled.
  */
 
-import { launcherUrl } from '../../helpers/launcherRoutes.js';
+import { ACCOUNT_SECTIONS, launcherUrl } from '../../helpers/launcherRoutes.js';
 
 /** An app-tile icon: a white glyph on the rounded gradient the suite's icons use. */
 const tileIcon = (from, to, glyph) => `data:image/svg+xml,${encodeURIComponent(
@@ -58,4 +78,16 @@ export function builtinAppTiles (origin) {
         iconUrl: app.icon,
         builtinUrl: `${origin}${app.url}`,
     }));
+}
+
+/** Account's menu labels, by section. */
+const ACCOUNT_MENU_LABELS = { home: 'account_overview', usage: 'usage', account: 'profile', security: 'security' };
+
+/**
+ * Account's menu: its pages, in order, among the tabs there are.
+ * @param {string[]} tabIds
+ * @returns {Array<{ section: string, label: string }>}
+ */
+export function accountMenu (tabIds) {
+    return ACCOUNT_SECTIONS.filter(s => tabIds.includes(s)).map(section => ({ section, label: i18n(ACCOUNT_MENU_LABELS[section], [], false) }));
 }

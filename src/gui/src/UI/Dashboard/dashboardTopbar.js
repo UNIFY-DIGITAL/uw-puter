@@ -35,6 +35,15 @@
 export const topbarEnabled = (guiParams) => guiParams?.dashboard_topbar === true;
 
 /**
+ * Whether the bar carries the dashboard's tabs: not with the launcher apps
+ * (gui_params.launcher_apps), where the logo leads to the Apps grid and
+ * Account and Files have their own menus.
+ * @param {Record<string, unknown> | undefined} guiParams
+ * @returns {boolean}
+ */
+export const topbarTabsShown = (guiParams) => guiParams?.launcher_apps !== true;
+
+/**
  * Where the user menu opens: up from the sidebar's foot, or down from the bar.
  * @param {Rect} rect the user button's
  * @param {number | null} topbarBottom the bar's bottom edge; null for the sidebar
@@ -81,6 +90,15 @@ export function notificationsPanelPosition ({ rect, panelWidth, viewport, minHei
 export const appsButtonInTopbar = ({ topbar, appWindowShown }) => topbar && ! appWindowShown;
 
 /**
+ * Whether the bar shows: on wide screens, and on phones too when it carries
+ * no tabs (topbarTabsShown), shrunk to the logo, apps, bell and avatar; a
+ * phone otherwise keeps the drawer.
+ * @param {{ topbar: boolean, bare: boolean, wide: boolean }} state
+ * @returns {boolean}
+ */
+export const barShown = ({ topbar, bare, wide }) => topbar && (wide || bare);
+
+/**
  * The bar's bottom edge while the dashboard shows it, else null (the sidebar,
  * or the drawer below its breakpoint, where the bar's CSS doesn't apply).
  * @param {JQuery} $el_window the dashboard's window
@@ -88,6 +106,10 @@ export const appsButtonInTopbar = ({ topbar, appWindowShown }) => topbar && ! ap
  */
 export function topbarBottom ($el_window) {
     const bar = $el_window.find('.dashboard-topbar .dashboard-sidebar')[0];
-    if ( ! bar || ! window.matchMedia('(min-width: 769px)').matches ) return null;
-    return bar.getBoundingClientRect().bottom;
+    const shown = !! bar && barShown({
+        topbar: true,
+        bare: !! bar.closest('.dashboard-topbar-bare'),
+        wide: window.matchMedia('(min-width: 769px)').matches,
+    });
+    return shown ? bar.getBoundingClientRect().bottom : null;
 }

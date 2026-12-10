@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2024-present Puter Technologies Inc.
+ * Modified by Unify Works, 2026-12 (see MODIFICATIONS.md).
  *
  * This file is part of Puter.
  *
@@ -25,6 +26,7 @@ import { appIconAttrs } from '../../helpers/appIcon.js';
 import { filterLaunchableApps } from '../../helpers/launchAppsList.js';
 import { isOrgSeat, orgSeatTeamName } from './orgSeat.js';
 import { intlLocale } from '../../i18n/intlLocale.js';
+import { planShown } from './usagePlan.js';
 
 // How long a completed usage load stays fresh enough to skip a repeat. Long
 // enough to absorb the init/onActivate/routing burst on a single dashboard
@@ -95,9 +97,11 @@ function buildRecentAppsHTML() {
 
 function buildUsageHTML() {
     let h = '';
-    h += '<div class="bento-usage-grid">';
+    const plan = planShown(window.gui_params);
+    h += `<div class="bento-usage-grid${plan ? '' : ' bento-usage-grid-no-plan'}">`;
 
     // Your Plan section
+    if ( plan ) {
     h +=
         '<div class="bento-usage-section bento-usage-card bento-plan-section">';
     h +=
@@ -115,6 +119,7 @@ function buildUsageHTML() {
     h +=
         `<a href="#" class="bento-plan-upgrade" style="display: none;">${i18n('plan_upgrade_link')}</a>`;
     h += '</div>';
+    }
 
     // Storage section
     h += '<div class="bento-usage-section bento-usage-card">';

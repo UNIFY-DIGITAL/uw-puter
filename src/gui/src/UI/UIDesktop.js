@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2024-present Puter Technologies Inc.
+ * Modified by Unify Works, 2026-12 (see MODIFICATIONS.md).
  *
  * This file is part of Puter.
  *
@@ -39,6 +40,7 @@ import UIWindowTaskManager from './UIWindowTaskManager.js';
 import truncate_filename from '../helpers/truncateFilename.js';
 import UINotification from './UINotification.js';
 import UIWindowWelcome from './UIWindowWelcome.js';
+import { welcomeOffered } from '../helpers/desktopWelcome.js';
 import launch_app from '../helpers/launchApp.js';
 import { urlFileLaunchOptions } from '../helpers/confirmUrlFileAccess.js';
 import item_icon from '../helpers/itemIcon.js';
@@ -1156,7 +1158,7 @@ async function UIDesktop (options) {
 
         // Show welcome window if user hasn't already seen it and hasn't directly navigated to an app
         if ( !window.url_paths[0]?.toLocaleLowerCase() === 'app' || !window.url_paths[1] ) {
-            if ( !isMobile.phone && !isMobile.tablet ) {
+            if ( !isMobile.phone && !isMobile.tablet && welcomeOffered(window.gui_params) ) {
                 setTimeout(() => {
                     // The catch goes on the end of the chain, not on the read:
                     // falling back to null would read as "never seen it" and
@@ -1352,11 +1354,13 @@ async function UIDesktop (options) {
         }
     }
     //--------------------------------------------------------------------------------------
-    // /settings is Account (/apps/account), in this tab: a new tab opened
-    // without a click is a popup the browser blocks.
+    // /settings opens the dashboard's Home; as the Account app
+    // (gui_params.launcher_apps) in this tab: a new tab opened without a
+    // click is a popup the browser blocks.
     //--------------------------------------------------------------------------------------
     else if ( window.url_paths[0]?.toLocaleLowerCase() === 'settings' ) {
-        window.location.replace(window.launcher_url('home'));
+        if ( window.gui_params?.launcher_apps === true ) window.location.replace(window.launcher_url('home'));
+        else window.open(window.launcher_url('home'), '_blank');
     }
     // ---------------------------------------------
     // Run apps from insta-login URL

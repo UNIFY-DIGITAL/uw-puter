@@ -111,8 +111,11 @@ export class HomepageController extends PuterController {
         // With gui_params.launcher_routes the dashboard lives at /launcher and
         // the login page at /login; a plain "/" goes to one or the other. A
         // "/" with a query (share links, ?action=, ?app=) still boots there.
+        // gui_params.launcher_apps adds Account and Files at /apps/<name>.
+        const launcherApps = () =>
+            this.config.gui_params?.launcher_apps === true;
         const launcherRoutes = () =>
-            this.config.gui_params?.launcher_routes === true;
+            this.config.gui_params?.launcher_routes === true || launcherApps();
         const signedIn = (req: express.Request) =>
             Boolean((req as express.Request & { actor?: unknown }).actor);
 
@@ -138,12 +141,10 @@ export class HomepageController extends PuterController {
         };
         router.get('/launcher', {}, launcherPage);
         router.get('/launcher/*splat', {}, launcherPage);
-        router.get('/apps/*splat', {}, (req, res) => {
-            if (launcherRoutes() && !signedIn(req)) {
-                return res.redirect(302, '/login');
-            }
-            return sendShell(req, res);
-        });
+        // Puter's own /apps API answers on the api subdomain only.
+        router.get('/apps/*splat', {}, (req, res, next) =>
+            launcherApps() ? launcherPage(req, res, next) : next(),
+        );
 
         router.get('/settings', {}, (req, res) => sendShell(req, res));
         router.get('/settings/*splat', {}, (req, res) => sendShell(req, res));

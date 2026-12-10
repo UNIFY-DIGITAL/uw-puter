@@ -41,13 +41,14 @@
  */
 
 import { REMOVED_APPS_KV_KEY, parseRemovedApps } from '../UI/Dashboard/removedApps.js';
-import { appsButtonInTopbar } from '../UI/Dashboard/dashboardTopbar.js';
+import { appsButtonInTopbar, barShown } from '../UI/Dashboard/dashboardTopbar.js';
 import { builtinAppTiles } from '../UI/Dashboard/builtinApps.js';
+import { launcherAppsEnabled } from '../helpers/launcherRoutes.js';
 
 const setting = (key) => (window.gui_params || {})[key] === true;
 const appUrl = (name) => `${location.origin}/app/${encodeURIComponent(name)}`;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const signedIn = () => !!document.querySelector('.window-dashboard') || document.body.classList.contains('desktop-view');
+const signedIn = () => !!document.querySelector('.window-dashboard');
 
 const GRID = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="currentColor">'
     + [5, 12, 19].map((y) => [5, 12, 19].map((x) => `<circle cx="${x}" cy="${y}" r="2.1"/>`).join('')).join('')
@@ -80,7 +81,7 @@ const STYLE = `
     background: #fff; color: #1b1f24; border: 1px solid #e3e6ea; border-radius: 16px;
     box-shadow: 0 12px 40px rgba(0,0,0,.22); font: 14px/1.35 system-ui, -apple-system, "Segoe UI", sans-serif;
 }
-#unify-apps-panel[hidden] { display: none; }
+#unify-apps-btn[hidden], #unify-apps-panel[hidden] { display: none; }
 #unify-apps-panel input {
     margin: 14px 14px 6px; padding: 9px 12px; font: inherit; color: inherit; background: #f4f6f8;
     border: 1px solid #e3e6ea; border-radius: 10px; outline: none;
@@ -147,7 +148,7 @@ async function loadApps () {
 
 function refreshApps () {
     // The launcher's own apps (Account, Files) are listed too, at their own addresses.
-    const builtins = () => builtinAppTiles(location.origin).map((a) => ({ name: a.name, title: a.title, icon: a.iconUrl, url: a.builtinUrl }));
+    const builtins = () => (launcherAppsEnabled(window.gui_params) ? builtinAppTiles(location.origin) : []).map((a) => ({ name: a.name, title: a.title, icon: a.iconUrl, url: a.builtinUrl }));
     loading = loadApps().then((list) => {
         const names = new Set(list.map((a) => a.name));
         apps = [...list, ...builtins().filter((a) => ! names.has(a.name))].sort((a, b) => a.title.localeCompare(b.title));
@@ -272,7 +273,7 @@ function mount () {
 // In the dashboard's top bar when it shows one (wide screens), else floating.
 function placeButton () {
     const bar = document.querySelector('.dashboard-topbar .dashboard-user-options');
-    const topbar = !! bar && matchMedia('(min-width: 769px)').matches;
+    const topbar = !! bar && barShown({ topbar: true, bare: !! bar.closest('.dashboard-topbar-bare'), wide: matchMedia('(min-width: 769px)').matches });
     const inTopbar = appsButtonInTopbar({ topbar, appWindowShown: appWindowShown() });
     const home = inTopbar ? bar : document.body;
     if ( btn.parentNode === home ) return;

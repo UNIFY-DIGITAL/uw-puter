@@ -1,16 +1,41 @@
-/**
- * The suite apps an administrator keeps from the signed-in person (the
- * `unavailable` list of /unify/apps, from the useradmin extension): the
- * launcher hides their tiles and refuses to open them, and Desktop View's
- * absence keeps the person off /desktop. Without the extension, or when the
- * list can't be read, nothing is kept from anyone.
+/*
+ * Copyright (C) 2026 Unify Works.
+ * Unify Works modification (see MODIFICATIONS.md).
+ *
+ * This file is part of Puter, as modified by Unify Works.
+ *
+ * It is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-/** The app that stands for the desktop (/desktop). */
-export const DESKTOP_VIEW_APP = 'desktop-view';
+/**
+ * The apps an administrator keeps from the signed-in person: the
+ * `unavailable` list of the JSON gui_params.app_access_url names (a path is
+ * on the API's origin), read with the session's token. The launcher hides
+ * their tiles and refuses to open them. Unset, or when the list can't be
+ * read, nothing is kept from anyone.
+ */
 
 /**
- * The names in a /unify/apps answer's `unavailable` list, lower-case.
+ * The app that stands for the desktop (gui_params.desktop_view_app): /desktop
+ * wears its drawer, and is closed to whoever it is kept from.
+ * @returns {string|null}
+ */
+export const desktopViewApp = (guiParams) =>
+    (typeof guiParams?.desktop_view_app === 'string' && guiParams.desktop_view_app) || null;
+
+/**
+ * The names in the list's `unavailable` field, lower-case.
  * @param {unknown} body
  * @returns {Set<string>}
  */
@@ -28,9 +53,11 @@ let pending = null;
  * @returns {Promise<Set<string>>}
  */
 export function unavailableApps ({ fresh = false } = {}) {
+    const url = window.gui_params?.app_access_url;
+    if ( typeof url !== 'string' || ! url ) return Promise.resolve(new Set());
     if ( fresh || ! pending ) {
         pending = Promise.resolve()
-            .then(() => fetch(`${window.api_origin}/unify/apps`, {
+            .then(() => fetch(url.startsWith('/') ? `${window.api_origin}${url}` : url, {
                 headers: { Authorization: `Bearer ${window.auth_token}` },
             }))
             .then(res => (res.ok ? res.json() : null))

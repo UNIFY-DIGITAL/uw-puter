@@ -59,9 +59,9 @@ import TabAccount from './TabAccount.js';
 import TabSecurity from './TabSecurity.js';
 import TabNotifications, { notificationsTabEnabled } from './TabNotifications.js';
 import teamBadgeHtml from './teamBadge.js';
-import { topbarBottom, topbarEnabled, userMenuPosition } from './dashboardTopbar.js';
-import { builtinAppOfSection, dashboardUrl, launcherRoutesEnabled } from '../../helpers/launcherRoutes.js';
-import { builtinAppIdentity } from './builtinApps.js';
+import { topbarBottom, topbarEnabled, topbarTabsShown, userMenuPosition } from './dashboardTopbar.js';
+import { builtinAppOfSection, dashboardUrl, launcherAppsEnabled, launcherRoutesEnabled } from '../../helpers/launcherRoutes.js';
+import { accountMenu, builtinAppIdentity } from './builtinApps.js';
 import { setTabIdentity, restoreTabIdentity } from '../../helpers/tabIdentity.js';
 
 // Registry of built-in tabs
@@ -115,14 +115,15 @@ async function UIDashboard (options) {
     const topbar = topbarEnabled(window.gui_params);
     const launcher = launcherRoutesEnabled(window.gui_params);
     /** A tab's address, keeping the current query unless `search` is given. */
+    const launcherApps = launcherAppsEnabled(window.gui_params);
     const urlOf = (tab, filePath = null, search = window.location.search) =>
-        dashboardUrl(tab, filePath, { launcher, pathname: window.location.pathname, search });
+        dashboardUrl(tab, filePath, { launcher, apps: launcherApps, pathname: window.location.pathname, search });
     // The bar has nothing to collapse; the sidebar's saved choice stays for when it returns.
     const sidebarCollapsed = ! topbar && localStorage.getItem('dashboard-sidebar-collapsed') === '1';
 
     let h = '';
 
-    h += `<div class="dashboard${topbar ? ' dashboard-topbar' : ''}">`;
+    h += `<div class="dashboard${topbar ? ' dashboard-topbar' : ''}${topbar && ! topbarTabsShown(window.gui_params) ? ' dashboard-topbar-bare' : ''}">`;
 
         // Mobile sidebar toggle
         h += `<button class="dashboard-sidebar-toggle" aria-label="${html_encode(i18n('open_menu', [], false))}" aria-expanded="false">`;
@@ -183,6 +184,14 @@ async function UIDashboard (options) {
 
         // Main content area
         h += '<div class="dashboard-content">';
+        // Account's own menu, on its pages only (syncBuiltinTabIdentity).
+        if ( launcherApps ) {
+            h += `<nav class="dashboard-app-nav" aria-label="${html_encode(i18n('builtin_app_account', [], false))}" hidden>`;
+            for ( const { section, label } of accountMenu(tabs.filter(t => t !== '-').map(t => t.id)) ) {
+                h += `<a class="dashboard-app-nav-item allow-native-ctxmenu" href="${urlOf(section, null, '')}" data-section="${section}">${html_encode(label)}</a>`;
+            }
+            h += '</nav>';
+        }
         for ( let i = 0; i < tabs.length; i++ ) {
             const tab = tabs[i];
             if ( tab === '-' ) continue;
@@ -220,9 +229,19 @@ async function UIDashboard (options) {
         $item.addClass('active').attr('aria-current', 'page');
     };
 
+    // Account and Files (gui_params.launcher_apps) name the browser tab after
+    // themselves; Account's pages show its menu.
     const syncBuiltinTabIdentity = (section) => {
-        const appMode = window.location.pathname.startsWith('/apps/');
-        const builtin = appMode ? builtinAppIdentity(builtinAppOfSection(section)) : null;
+        if ( ! launcherApps ) return;
+        const app = builtinAppOfSection(section);
+        $el_window.find('.dashboard-app-nav').prop('hidden', app !== 'account')
+            .find('.dashboard-app-nav-item').each(function () {
+                const current = this.dataset.section === section;
+                this.classList.toggle('active', current);
+                if ( current ) this.setAttribute('aria-current', 'page');
+                else this.removeAttribute('aria-current');
+            });
+        const builtin = builtinAppIdentity(app);
         if ( builtin ) setTabIdentity(builtin.title, builtin.icon);
         else restoreTabIdentity();
     };
@@ -631,6 +650,13 @@ async function UIDashboard (options) {
     // Listen for both hashchange and popstate to handle all navigation scenarios
     window.addEventListener('hashchange', handleRouteChange);
     window.addEventListener('popstate', handleRouteChange);
+
+    // Account's menu switches pages as the bar's tabs do.
+    $el_window.on('click', '.dashboard-app-nav-item', function (e) {
+        if ( e.metaKey || e.ctrlKey || e.shiftKey ) return;
+        e.preventDefault();
+        $el_window.find(`.dashboard-sidebar-item[data-section="${this.dataset.section}"]`).trigger('click');
+    });
 
     $el_window.on('click', '.dashboard-sidebar-home', function (e) {
         if ( e.metaKey || e.ctrlKey || e.shiftKey ) return;

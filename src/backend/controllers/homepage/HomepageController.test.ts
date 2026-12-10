@@ -340,6 +340,51 @@ describe('HomepageController launcher routes', () => {
         });
     });
 
+    /** Runs `fn` with only gui_params.launcher_apps set. */
+    const withLauncherApps = async (fn: () => Promise<void>) => {
+        const prev = config().gui_params;
+        config().gui_params = { ...prev, launcher_routes: false, launcher_apps: true };
+        try {
+            await fn();
+        } finally {
+            config().gui_params = prev;
+        }
+    };
+
+    it('serves the launcher apps (/apps/account, /apps/files) to a signed-in person', async () => {
+        const { actor } = await makeUser();
+        await withLauncherApps(async () => {
+            const { captured } = await call('/apps/*splat', makeReq({ path: '/apps/account', actor }));
+            expect(captured.redirect).toBeUndefined();
+            expect(String(captured.body)).toMatch(/<!DOCTYPE html>/i);
+        });
+    });
+
+    it('sends a signed-out visitor of a launcher app to the login page', async () => {
+        await withLauncherApps(async () => {
+            const { captured } = await call('/apps/*splat', makeReq({ path: '/apps/files' }));
+            expect(captured).toMatchObject({ statusCode: 302, redirect: '/login' });
+        });
+    });
+
+    it('turns the launcher addresses on with the launcher apps', async () => {
+        const { actor } = await makeUser();
+        await withLauncherApps(async () => {
+            const root = await call('/', makeReq({ path: '/', actor }));
+            expect(root.captured).toMatchObject({ statusCode: 302, redirect: '/launcher' });
+            const launcher = await call('/launcher', makeReq({ path: '/launcher', actor }));
+            expect(String(launcher.captured.body)).toMatch(/<!DOCTYPE html>/i);
+        });
+    });
+
+    it("leaves /apps/... to Puter without the launcher apps", async () => {
+        const { actor } = await makeUser();
+        await withLauncherRoutes(true, async () => {
+            const { passed } = await call('/apps/*splat', makeReq({ path: '/apps/account', actor }));
+            expect(passed).toBe(true);
+        });
+    });
+
     it("keeps Puter's routes when the setting is off", async () => {
         await withLauncherRoutes(false, async () => {
             const root = await call('/', makeReq({ path: '/' }));

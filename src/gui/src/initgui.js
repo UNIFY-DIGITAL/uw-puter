@@ -102,14 +102,14 @@ import {
 } from './util/popupAuth.js';
 import { verifyOidcPopupReturn } from './util/popupOidcReturn.js';
 import {
-    DESKTOP_VIEW_APP_URL,
-    isDesktopViewPath,
+    dashboardUrl,
     isLauncherPath,
-    launcherUrl,
+    launcherAppsEnabled,
+    launcherRoutesEnabled,
     parseDashboardRoute as parseLauncherRoute,
 } from './helpers/launcherRoutes.js';
-import { DESKTOP_VIEW_APP, unavailableApps } from './helpers/appAccess.js';
-import { attachDesktopViewDrawer, isDesktopViewPage } from './UI/desktopViewDrawer.js';
+import { desktopViewApp, unavailableApps } from './helpers/appAccess.js';
+import { isDesktopViewPage, markDesktopView } from './UI/desktopView.js';
 
 /**
  * A share email names the account it went to. When another account is open,
@@ -246,12 +246,13 @@ const postAuthActions = async (action) => {
     // Load desktop, only if we're not embedded in a popup and not on the dashboard page
     // -------------------------------------------------------------------------------------
     if ( !window.embedded_in_popup && !window.is_dashboard_mode ) {
-        if ( isDesktopViewPage(window.location.pathname) ) {
-            if ( (await unavailableApps()).has(DESKTOP_VIEW_APP) ) {
-                window.location.replace(DESKTOP_VIEW_APP_URL);
+        const desktop_app = desktopViewApp(window.gui_params);
+        if ( desktop_app && isDesktopViewPage(window.location.pathname) ) {
+            if ( (await unavailableApps()).has(desktop_app.toLowerCase()) ) {
+                window.location.replace(`/app/${encodeURIComponent(desktop_app)}`);
                 return;
             }
-            attachDesktopViewDrawer();
+            markDesktopView(desktop_app);
         }
         if ( window.is_fullpage_mode ) {
             // In fullpage mode, skip loading desktop items and background
@@ -287,7 +288,7 @@ const postAuthActions = async (action) => {
         if ( landing_refused ) {
             window.history.replaceState(null, '', '/launcher');
             UIAlert({ message: i18n('app_not_available') });
-        } else if ( landing_app === DESKTOP_VIEW_APP ) {
+        } else if ( landing_app && landing_app === desktopViewApp(window.gui_params)?.toLowerCase() ) {
             window.location.replace('/desktop' + window.location.search);
             return;
         }
@@ -1193,9 +1194,6 @@ if (jQuery) {
         search_params.has('download');
     const is_dashboard_alias =
         pathname === '/dashboard' || pathname === '/dashboard/';
-    if (isDesktopViewPath(pathname)) {
-        window.location.replace(DESKTOP_VIEW_APP_URL + window.location.search);
-    }
     const is_launcher = isLauncherPath(pathname);
     const is_app_landing = /^\/app\/[^/]+\/?$/.test(pathname);
     if (is_dashboard_alias || is_launcher || ((pathname === '/' || is_app_landing) && !needs_desktop_at_root)) {
@@ -1223,7 +1221,15 @@ function parseDashboardRoute() {
 
 // Make parseDashboardRoute and launcher_url available globally for hashchange/routing handlers
 window.parseDashboardRoute = parseDashboardRoute;
-window.launcher_url = launcherUrl;
+// A dashboard section's address as this server has it: /apps/... with
+// gui_params.launcher_apps, /launcher/<tab> with launcher_routes, else
+// Puter's /dashboard/#<tab>.
+window.launcher_url = (section, filePath = null) => dashboardUrl(section, filePath, {
+    launcher: launcherRoutesEnabled(window.gui_params),
+    apps: launcherAppsEnabled(window.gui_params),
+    pathname: '/dashboard/',
+    search: '',
+});
 
 /**
  * Display text for an auth error redirect (`?auth_error=1&message=<code>`).

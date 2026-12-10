@@ -25,10 +25,17 @@
  */
 
 /**
+ * Account and Files as apps of their own at /apps/<name> (gui_params.launcher_apps).
  * @param {Record<string, unknown> | undefined} guiParams
  * @returns {boolean}
  */
-export const launcherRoutesEnabled = (guiParams) => guiParams?.launcher_routes === true;
+export const launcherAppsEnabled = (guiParams) => guiParams?.launcher_apps === true;
+
+/**
+ * @param {Record<string, unknown> | undefined} guiParams
+ * @returns {boolean}
+ */
+export const launcherRoutesEnabled = (guiParams) => guiParams?.launcher_routes === true || launcherAppsEnabled(guiParams);
 
 /**
  * The address of a tab, keeping the current query.
@@ -37,8 +44,9 @@ export const launcherRoutesEnabled = (guiParams) => guiParams?.launcher_routes =
  * @param {{ launcher: boolean, pathname: string, search: string }} here
  * @returns {string}
  */
-export function dashboardUrl (tab, filePath, { launcher, pathname, search }) {
+export function dashboardUrl (tab, filePath, { launcher, apps = false, pathname, search }) {
     if ( ! launcher ) return `${pathname}${search}#${tab}`;
+    if ( apps ) return `${launcherUrl(tab, filePath)}${search}`;
     if ( ! tab || tab === 'apps' ) return `/launcher${search}`;
     const folder = tab === 'files' && filePath
         ? filePath.split('/').filter(Boolean).map(encodeURIComponent).map((s) => `/${s}`).join('')
@@ -64,8 +72,6 @@ export const ACCOUNT_PAGES = Object.freeze({
 /** The sections the Account app is made of, in its menu's order. */
 export const ACCOUNT_SECTIONS = Object.freeze(Object.values(ACCOUNT_PAGES));
 
-/** Where Desktop View goes. */
-export const DESKTOP_VIEW_APP_URL = '/app/desktop-view';
 
 /** The built-in app that shows a launcher section, or null for the Apps grid. */
 export function builtinAppOfSection (section) {
@@ -97,10 +103,6 @@ export function isLauncherPath (pathname) {
     return /^\/launcher(\/|$)/i.test(pathname) || /^\/apps\/[^/]+/i.test(pathname);
 }
 
-/** Whether a path is Desktop View's old launcher address, which opens the app. */
-export function isDesktopViewPath (pathname) {
-    return /^\/apps\/desktop-view(er)?\/?$/i.test(pathname);
-}
 
 /**
  * The tab (and Files' folder) an address names: /apps/account[/<page>],

@@ -19,12 +19,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import {
-    appsButtonInTopbar,
-    notificationsPanelPosition,
-    topbarEnabled,
-    userMenuPosition,
-} from './dashboardTopbar.js';
+import { appsButtonInTopbar, barShown, notificationsPanelPosition, topbarEnabled, topbarTabsShown, userMenuPosition } from './dashboardTopbar.js';
 
 const rect = (left, top, width, height) => ({ left, top, width, height, right: left + width, bottom: top + height });
 
@@ -114,5 +109,25 @@ describe('appsButtonInTopbar', () => {
 
     it('floats without a topbar', () => {
         expect(appsButtonInTopbar({ topbar: false, appWindowShown: false })).toBe(false);
+    });
+});
+
+describe('topbarTabsShown', () => {
+    it("shows the dashboard's tabs in the bar, but not with the launcher apps, which have their own menus", () => {
+        expect(topbarTabsShown({ dashboard_topbar: true })).toBe(true);
+        expect(topbarTabsShown({ dashboard_topbar: true, launcher_apps: true })).toBe(false);
+        expect(topbarTabsShown(undefined)).toBe(true);
+    });
+});
+
+describe('barShown', () => {
+    it('shows the bar on wide screens, and on phones too when it has no tabs', () => {
+        expect(barShown({ topbar: true, bare: false, wide: true })).toBe(true);
+        expect(barShown({ topbar: true, bare: false, wide: false })).toBe(false);
+        expect(barShown({ topbar: true, bare: true, wide: false })).toBe(true);
+    });
+
+    it('never without the top bar', () => {
+        expect(barShown({ topbar: false, bare: true, wide: true })).toBe(false);
     });
 });
