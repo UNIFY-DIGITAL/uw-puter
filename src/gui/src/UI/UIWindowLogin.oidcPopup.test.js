@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+// Modified by Unify Works, 2026-12 (see MODIFICATIONS.md).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import jQuery from '../lib/jquery-3.6.1/jquery-3.6.1.min.js';
 
@@ -9,6 +10,7 @@ vi.mock('./UIWindowPhoneVerificationRequired.js', () => ({ default: vi.fn() }));
 vi.mock('./UIWindowCardVerificationRequired.js', () => ({ default: vi.fn() }));
 vi.mock('../helpers/authLogoHeader.js', () => ({
     authLogoHeader: () => '',
+    loginLogo: (_, src) => ({ src, own: false }),
     wireAuthLogoHeader: vi.fn(),
 }));
 vi.mock('./UIWindow.js', () => ({

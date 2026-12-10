@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
+// Modified by Unify Works, 2026-12 (see MODIFICATIONS.md).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import jQuery from '../lib/jquery-3.6.1/jquery-3.6.1.min.js';
 
 const state = vi.hoisted(() => ({ el: null, options: null }));
 vi.mock('./UIWindowRecoverPassword.js', () => ({ default: vi.fn() }));
 vi.mock('./UIWindowSignup.js', () => ({ default: vi.fn() }));
-vi.mock('../helpers/authLogoHeader.js', () => ({ authLogoHeader: () => '', wireAuthLogoHeader: vi.fn() }));
+vi.mock('../helpers/authLogoHeader.js', () => ({ authLogoHeader: () => '', wireAuthLogoHeader: vi.fn(), loginLogo: (_, src) => ({ src, own: false }) }));
 vi.mock('./UIWindow.js', () => ({ default: async options => {
     state.options = options;
     state.el = document.createElement('div');

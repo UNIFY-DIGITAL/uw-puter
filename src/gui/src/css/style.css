@@ -1,5 +1,6 @@
 /**
  * Copyright (C) 2024-present Puter Technologies Inc.
+ * Modified by Unify Works, 2026-12 (see MODIFICATIONS.md).
  *
  * This file is part of Puter.
  *
@@ -2276,6 +2277,18 @@ label {
     background-color: blue;
     border-radius: 5px;
     box-sizing: content-box;
+}
+
+/* The organisation's own login logo (gui_params.brand_login_logo_url): as it
+   is, at its own shape, not squeezed onto the blue tile. */
+.auth-logo.auth-logo-own {
+    width: auto;
+    height: 64px;
+    max-width: 260px;
+    object-fit: contain;
+    padding: 0;
+    background-color: transparent;
+    border-radius: 0;
 }
 
 /* In a sign-in popup: opener favicon, dashed link, Puter logo. */

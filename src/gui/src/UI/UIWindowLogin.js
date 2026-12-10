@@ -26,7 +26,7 @@ import UIWindowSignup from './UIWindowSignup.js';
 import { KNOWN_OIDC_PROVIDERS, OIDC_GENERIC_PROVIDER_ICON, humanizeOidcProviderId } from '../util/openid.js';
 import { offersFederatedSignInInPopup } from '../util/popupAuth.js';
 import { get_auth_redirect_url, get_oidc_return_to } from '../helpers/authRedirect.js';
-import { authLogoHeader, wireAuthLogoHeader } from '../helpers/authLogoHeader.js';
+import { authLogoHeader, wireAuthLogoHeader, loginLogo } from '../helpers/authLogoHeader.js';
 import { isAttestedOrigin } from '../helpers/attestedOrigin.js';
 
 async function UIWindowLogin (options) {
@@ -53,7 +53,9 @@ async function UIWindowLogin (options) {
         const logo_clickable = !!options.window_options?.cover_page && !window.embedded_in_popup;
         h += '<div class="logo-wrapper" style="display:flex; justify-content:center; padding:20px 20px 0 20px; margin-bottom: 0;">';
         h += authLogoHeader({
-            logoSrc: window.icons['logo-white.svg'],
+            // The organisation's own login logo, at its own shape (gui_params.brand_login_logo_url).
+            logoSrc: loginLogo(window.gui_params, window.icons['logo-white.svg']).src,
+            ownShape: loginLogo(window.gui_params, window.icons['logo-white.svg']).own,
             logoClickable: logo_clickable,
             openerOrigin: window.embedded_in_popup && isAttestedOrigin(window.openerOrigin) ? window.openerOrigin : '',
             openerFallbackSrc: window.icons['website.svg'],

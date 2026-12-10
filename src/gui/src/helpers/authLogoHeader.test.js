@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2024-present Puter Technologies Inc.
+ * Modified by Unify Works, 2026-12 (see MODIFICATIONS.md).
  *
  * This file is part of Puter.
  *
@@ -19,7 +20,7 @@
 
 import { describe, it, expect, beforeAll } from 'vitest';
 import { encode } from 'html-entities';
-import { authLogoHeader, isUsableFavicon, openerFaviconUrl, wireAuthLogoHeader } from './authLogoHeader.js';
+import { authLogoHeader, isUsableFavicon, loginLogo, openerFaviconUrl, wireAuthLogoHeader } from './authLogoHeader.js';
 
 beforeAll(() => {
     // Same encoder the GUI installs globally (see lib/html-entities.js).
@@ -139,5 +140,24 @@ describe('wireAuthLogoHeader', () => {
         img.complete = true;
         wireAuthLogoHeader({ querySelectorAll: () => [img] });
         expect(img.removed).toBe(true);
+    });
+});
+
+describe('loginLogo', () => {
+    it("is Puter's white mark on its tile without gui_params.brand_login_logo_url", () => {
+        expect(loginLogo({}, '/white.svg')).toEqual({ src: '/white.svg', own: false });
+        expect(loginLogo(undefined, '/white.svg')).toEqual({ src: '/white.svg', own: false });
+    });
+
+    it("is the organisation's login logo, at its own shape, with it", () => {
+        expect(loginLogo({ brand_login_logo_url: 'https://brand.w.example/login-logo.svg' }, '/white.svg'))
+            .toEqual({ src: 'https://brand.w.example/login-logo.svg', own: true });
+    });
+});
+
+describe('authLogoHeader with an own-shape logo', () => {
+    it('marks the logo so it shows at its own shape, not on the tile', () => {
+        expect(authLogoHeader({ logoSrc: LOGO, ownShape: true })).toContain('class="auth-logo auth-logo-own"');
+        expect(authLogoHeader({ logoSrc: LOGO })).toContain('class="auth-logo"');
     });
 });

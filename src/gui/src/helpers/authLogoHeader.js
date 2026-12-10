@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2024-present Puter Technologies Inc.
+ * Modified by Unify Works, 2026-12 (see MODIFICATIONS.md).
  *
  * This file is part of Puter.
  *
@@ -89,8 +90,21 @@ function openerLogoTile(origin, fallbackSrc) {
  *   when the favicon is missing.
  * @returns {string}
  */
-export function authLogoHeader({ logoSrc, logoClickable = false, openerOrigin = '', openerFallbackSrc = '' }) {
-    const puterLogo = `<img src="${html_encode(logoSrc)}" class="auth-logo"${logoClickable ? ' style="cursor: pointer;"' : ''}>`;
+/**
+ * The login and sign-up windows' logo: the organisation's own
+ * (gui_params.brand_login_logo_url), shown at its own shape, else Puter's
+ * white mark on its tile.
+ * @param {Record<string, unknown> | undefined} guiParams
+ * @param {string} fallback the white mark
+ * @returns {{ src: string, own: boolean }}
+ */
+export function loginLogo (guiParams, fallback) {
+    const own = guiParams?.brand_login_logo_url;
+    return typeof own === 'string' && own ? { src: own, own: true } : { src: fallback, own: false };
+}
+
+export function authLogoHeader({ logoSrc, logoClickable = false, openerOrigin = '', openerFallbackSrc = '', ownShape = false }) {
+    const puterLogo = `<img src="${html_encode(logoSrc)}" class="auth-logo${ownShape ? ' auth-logo-own' : ''}"${logoClickable ? ' style="cursor: pointer;"' : ''}>`;
 
     let h = '';
     h += `<div class="auth-logo-header${openerOrigin ? ' auth-logo-header-connected' : ''}">`;

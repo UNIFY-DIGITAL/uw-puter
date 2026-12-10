@@ -1,3 +1,4 @@
+import { brandLogoFor } from '../helpers/brandLogo.js';
 import UIAlert from '../UI/UIAlert.js';
 
 /**
@@ -110,10 +111,18 @@ function linkFor (href) {
 
 // 2. Logos, the root folder's name and the page title, once gui() has run
 //    and window.gui_params exists.
+// Puter's built-in logos as the page was given them (inline icons), so images
+// already drawn with them are swapped too (rebrandNode).
+const builtinLogos = {};
+
 function applyStatic () {
-    if ( ! brand() ) return false;
+    // Not yet: retried on the next change to the page, once there is a brand
+    // and Puter's icons (else the logo would never be swapped).
+    if ( ! brand() || ! window.icons ) return false;
     const p = params();
     if ( window.icons ) {
+        builtinLogos.light ??= window.icons['logo.svg'];
+        builtinLogos.dark ??= window.icons['logo-white.svg'];
         if ( p.brand_logo_url ) {
             window.icons['logo.svg'] = p.brand_logo_url;
             window.icons['logo.png'] = p.brand_logo_url;
@@ -157,12 +166,9 @@ function rebrandNode (root) {
             const v = el.getAttribute(attr);
             if ( v && HAS_PUTER.test(v) && rebrandText(v) !== v ) el.setAttribute(attr, rebrandText(v));
         }
-        if ( p.brand_logo_url && el.tagName === 'IMG' && /\/logo(-white)?\.(svg|png)/.test(el.getAttribute('src') || '') ) {
-            const dark = /logo-white/.test(el.getAttribute('src'));
-            const want = dark ? (p.brand_logo_dark_url || p.brand_logo_url) : p.brand_logo_url;
-            // Only when it differs: setting src fires this observer again.
-            if ( el.getAttribute('src') !== want ) el.setAttribute('src', want);
-        }
+        const want = el.tagName === 'IMG' ? brandLogoFor(el.getAttribute('src') || '', builtinLogos, p) : null;
+        // Only when it differs: setting src fires this observer again.
+        if ( want && el.getAttribute('src') !== want ) el.setAttribute('src', want);
         const style = el.getAttribute('style');
         if ( style && HAS_CDN_WALLPAPER.test(style) ) {
             el.setAttribute('style', style.replace(CDN_WALLPAPER, p.brand_wallpaper_url || '/images/wallpaper.webp'));
@@ -172,7 +178,11 @@ function rebrandNode (root) {
 
 let staticApplied = false;
 const observer = new MutationObserver((mutations) => {
-    if ( ! staticApplied ) staticApplied = applyStatic();
+    if ( ! staticApplied ) {
+        staticApplied = applyStatic();
+        // What was drawn before the swap: its logos too.
+        if ( staticApplied ) rebrandNode(document.body);
+    }
     for ( const m of mutations ) {
         if ( m.type === 'characterData' && m.target.parentNode ) rebrandNode(m.target.parentNode);
         for ( const node of m.addedNodes || [] ) {
