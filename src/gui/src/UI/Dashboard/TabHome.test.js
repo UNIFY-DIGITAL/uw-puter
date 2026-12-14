@@ -71,3 +71,39 @@ describe('TabHome launch apps request', () => {
         expect(window.launch_apps_request).toBeNull();
     });
 });
+
+describe('TabHome Open Desktop card', () => {
+    it('shows Open Desktop card when launcher_apps is not enabled', () => {
+        const previousGuiParams = window.gui_params;
+        try {
+            delete window.gui_params;
+            document.body.innerHTML = TabHome.html();
+            expect(document.querySelector('.bento-desktop')).not.toBeNull();
+
+            window.gui_params = {};
+            document.body.innerHTML = TabHome.html();
+            expect(document.querySelector('.bento-desktop')).not.toBeNull();
+        } finally {
+            if (previousGuiParams === undefined) {
+                delete window.gui_params;
+            } else {
+                window.gui_params = previousGuiParams;
+            }
+        }
+    });
+
+    it('hides Open Desktop card when launcher_apps is enabled', () => {
+        const previousGuiParams = window.gui_params;
+        try {
+            window.gui_params = { launcher_apps: true };
+            document.body.innerHTML = TabHome.html();
+            expect(document.querySelector('.bento-desktop')).toBeNull();
+        } finally {
+            if (previousGuiParams === undefined) {
+                delete window.gui_params;
+            } else {
+                window.gui_params = previousGuiParams;
+            }
+        }
+    });
+});
