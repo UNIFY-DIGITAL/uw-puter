@@ -23,8 +23,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const attach = vi.hoisted(() => vi.fn());
 vi.mock('./UIWindow.js', () => ({ attach_dashboard_app_drawer: attach }));
+const setTabIdentity = vi.hoisted(() => vi.fn());
+vi.mock('../helpers/tabIdentity.js', () => ({ setTabIdentity }));
 
-import { isDesktopViewPage, markDesktopView } from './desktopView.js';
+import { desktopViewLogoUrl, isDesktopViewPage, markDesktopView } from './desktopView.js';
 
 describe('isDesktopViewPage', () => {
     it('is the desktop at /desktop', () => {
@@ -41,37 +43,44 @@ describe('isDesktopViewPage', () => {
 });
 
 describe('markDesktopView', () => {
-    let drawer;
     beforeEach(() => {
-        drawer = document.createElement('div');
-        drawer.innerHTML = '<span class="dashboard-app-drawer-title"></span><img class="dashboard-app-drawer-icon">';
-        attach.mockReset().mockReturnValue(drawer);
+        attach.mockReset();
+        setTabIdentity.mockReset();
         globalThis.i18n = () => 'Desktop View';
-        window.icons = { 'app.svg': 'generic.svg' };
         globalThis.puter = { apps: { get: vi.fn().mockResolvedValue({ title: 'My Desktop', icon: 'desk.png' }) } };
     });
     afterEach(() => {
         document.body.classList.remove('desktop-view');
-        vi.unstubAllGlobals();
     });
 
-    it('wears the apps\' drawer on the page, its minimize and close back to the launcher', () => {
-        const assign = vi.fn();
-        vi.stubGlobal('location', { ...window.location, assign });
+    it('marks the page and keeps the desktop\'s own toolbar: no apps\' drawer', () => {
         markDesktopView('desktop-view');
-
         expect(document.body.classList.contains('desktop-view')).toBe(true);
-        const [el_window, options] = attach.mock.calls[0];
-        expect(el_window).toBeNull();
-        expect(options).toMatchObject({ app: 'desktop-view', host: document.body, class_name: 'page-drawer' });
-        options.on_minimize();
-        options.on_close();
-        expect(assign.mock.calls).toEqual([['/launcher'], ['/launcher']]);
+        expect(attach).not.toHaveBeenCalled();
     });
 
-    it('names the drawer after the app once it is known', async () => {
+    it('names the browser tab after the app once it is known', async () => {
         markDesktopView('desktop-view');
-        await vi.waitFor(() => expect(drawer.querySelector('.dashboard-app-drawer-title').textContent).toBe('My Desktop'));
-        expect(drawer.querySelector('.dashboard-app-drawer-icon').getAttribute('src')).toBe('desk.png');
+        expect(setTabIdentity).toHaveBeenCalledWith('Desktop View', null);
+        await vi.waitFor(() => expect(setTabIdentity).toHaveBeenLastCalledWith('My Desktop', 'desk.png'));
+    });
+});
+
+describe('desktopViewLogoUrl', () => {
+    it('is the launcher\'s Apps (the fallback) unless set', () => {
+        expect(desktopViewLogoUrl(undefined, '/launcher')).toBe('/launcher');
+        expect(desktopViewLogoUrl({}, '/launcher')).toBe('/launcher');
+        expect(desktopViewLogoUrl({ desktop_view_logo_url: '' }, '/launcher')).toBe('/launcher');
+    });
+
+    it('is the page set: on this site or an http(s) address', () => {
+        expect(desktopViewLogoUrl({ desktop_view_logo_url: '/apps/files' }, '/launcher')).toBe('/apps/files');
+        expect(desktopViewLogoUrl({ desktop_view_logo_url: ' https://intranet.example/home ' }, '/launcher')).toBe('https://intranet.example/home');
+    });
+
+    it('ignores anything else', () => {
+        for ( const url of ['javascript:alert(1)', '//evil.example', '/\\evil.example', 'launcher', 'data:text/html,x', 42] ) {
+            expect(desktopViewLogoUrl({ desktop_view_logo_url: url }, '/launcher')).toBe('/launcher');
+        }
     });
 });

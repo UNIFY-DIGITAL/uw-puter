@@ -20,34 +20,35 @@
 
 /**
  * The desktop at /desktop as an app (gui_params.desktop_view_app): the
- * browser tab named after it, with its icon, and the apps' drawer in place of
- * the desktop's own toolbar, as the other apps have. Minimize and close both
- * go back to the launcher in this tab.
+ * browser tab named after it, with its icon. It keeps the desktop's own
+ * toolbar (logo, QR code, search, user menu): no apps' drawer and no apps
+ * button (extensions/unify-apps.js), unlike the other apps. Its logo leads to
+ * gui_params.desktop_view_logo_url, else the launcher's Apps, in the same tab.
  */
 
-import { attach_dashboard_app_drawer } from './UIWindow.js';
 import { setTabIdentity } from '../helpers/tabIdentity.js';
 
 /** Whether a path is the desktop at /desktop, not the one booted at "/" for sign-in popups and app links. */
 export const isDesktopViewPage = (pathname) => /^\/desktop\/?$/i.test(pathname);
 
+/**
+ * Where Desktop View's logo leads: gui_params.desktop_view_logo_url when it is
+ * an address on this site ("/launcher/files") or an http(s) one, else `fallback`.
+ * @param {object} [guiParams]
+ * @param {string} fallback
+ * @returns {string}
+ */
+export function desktopViewLogoUrl (guiParams, fallback) {
+    const url = typeof guiParams?.desktop_view_logo_url === 'string' ? guiParams.desktop_view_logo_url.trim() : '';
+    if ( /^\/(?![\/\\])/.test(url) || /^https?:\/\//i.test(url) ) return url;
+    return fallback;
+}
+
 /** @param {string} appName the app standing for the desktop */
 export function markDesktopView (appName) {
     document.body.classList.add('desktop-view');
-    const toLauncher = () => window.location.assign('/launcher');
-    const drawer = attach_dashboard_app_drawer(null, {
-        app: appName,
-        title: i18n('desktop_view', [], false),
-        icon: window.icons['app.svg'],
-        host: document.body,
-        class_name: 'page-drawer',
-        on_minimize: toLauncher,
-        on_close: toLauncher,
-    });
     setTabIdentity(i18n('desktop_view', [], false), null);
     puter.apps.get(appName, { icon_size: 64 }).then((app) => {
-        if ( app?.title ) drawer.querySelector('.dashboard-app-drawer-title').textContent = app.title;
-        if ( app?.icon ) drawer.querySelector('.dashboard-app-drawer-icon').src = app.icon;
         setTabIdentity(app?.title, app?.icon);
     }).catch(() => {});
 }

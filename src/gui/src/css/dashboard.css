@@ -8344,17 +8344,6 @@ body.dashboard-mode .window-dashboard-headless .window-body-app {
     display: none;
 }
 
-/* On a whole page rather than in a window (Desktop View): fixed at the top,
-   over the desktop's own windows, where the desktop's toolbar was. */
-.dashboard-app-drawer.page-drawer {
-    position: fixed;
-    z-index: 999999;
-}
-
-body.desktop-view .toolbar {
-    display: none;
-}
-
 /* An opted-in app carries a third control (feedback) before minimize; widen
    the derived open surface by one button + its 2px gap so the trailing close
    button isn't clipped. --open-w stays derived from the same parts. */

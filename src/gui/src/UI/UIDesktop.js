@@ -19,6 +19,7 @@
  */
 
 import path from '../lib/path.js';
+import { desktopViewLogoUrl } from './desktopView.js';
 
 import UIContextMenu from './UIContextMenu.js';
 import UIItem from './UIItem.js';
@@ -2382,6 +2383,12 @@ $(document).on('click', '.search-btn', function () {
 });
 
 $(document).on('click', '.toolbar-puter-logo', function () {
+    // Desktop View (an app of the launcher's): to gui_params.desktop_view_logo_url,
+    // else back to the launcher's Apps, in this tab.
+    if ( document.body.classList.contains('desktop-view') ) {
+        window.location.assign(desktopViewLogoUrl(window.gui_params, window.launcher_url('apps')));
+        return;
+    }
     window.open(window.launcher_url('home'), '_blank');
 });
 
