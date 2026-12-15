@@ -146,6 +146,78 @@ async function endSessions(userId: number): Promise<void> {
     if (uuids.length) await stores().session.revokeCascades(uuids);
 }
 
+/**
+ * Change an account: { suspended?, suspended_reason?, password?,
+ * requires_password_change?, resetTwoFactor?, metadata? (merged), email?,
+ * taskbar_items? }. Suspending, a new password or resetting two-factor signs it
+ * out everywhere. Resetting two-factor lets a person who lost their
+ * authenticator sign in with a password and turn it on again.
+ */
+export async function patchAccount(req: Request, res: Response): Promise<void> {
+    const user = await target(req, res);
+    if (!user) return;
+    const body = (req.body ?? {}) as AnyRecord;
+    const patch: AnyRecord = {};
+    let signOut = false;
+    if (typeof body.suspended === 'boolean') {
+        Object.assign(
+            patch,
+            body.suspended
+                ? {
+                      suspended: 1,
+                      suspended_at: Math.floor(Date.now() / 1000),
+                      suspended_reason: String(body.suspended_reason ?? ''),
+                  }
+                : {
+                      suspended: 0,
+                      suspended_at: null,
+                      suspended_reason: null,
+                  },
+        );
+        signOut ||= body.suspended;
+    }
+    if (typeof body.password === 'string') {
+        if (body.password.length < 8)
+            return fail(
+                res,
+                400,
+                'weak_password',
+                'Password: at least 8 characters.',
+            );
+        patch.password = await bcrypt.hash(body.password, 8);
+        signOut = true;
+    }
+    if (typeof body.requires_password_change === 'boolean')
+        patch.requires_password_change = body.requires_password_change ? 1 : 0;
+    if (body.resetTwoFactor === true) {
+        Object.assign(patch, {
+            otp_enabled: false,
+            otp_secret: null,
+            otp_recovery_codes: null,
+        });
+        signOut = true;
+    }
+    if (typeof body.email === 'string') {
+        const email = body.email.trim().toLowerCase();
+        const owner = await stores().user.findEmailOwner(email);
+        if (owner && owner.id !== user.id)
+            return fail(
+                res,
+                409,
+                'email_taken',
+                `The address ${email} already belongs to an account.`,
+            );
+        Object.assign(patch, { email, clean_email: cleanEmail(email) });
+    }
+    if (Array.isArray(body.taskbar_items))
+        patch.taskbar_items = JSON.stringify(body.taskbar_items);
+    if (Object.keys(patch).length) await stores().user.update(user.id, patch);
+    if (body.metadata && typeof body.metadata === 'object')
+        await stores().user.updateMetadata(user.id, body.metadata);
+    if (signOut) await endSessions(user.id);
+    res.json({ user: await userRow(user.username) });
+}
+
 if (SECRET) {
     const route = { subdomain: 'api' };
 
@@ -247,76 +319,7 @@ if (SECRET) {
         }),
     );
 
-    /**
-     * Change an account: { suspended?, suspended_reason?, password?,
-     * requires_password_change?, metadata? (merged), email?, taskbar_items? }.
-     * Suspending or a new password signs it out everywhere.
-     */
-    extension.patch(
-        '/admin-api/users/:username',
-        route,
-        guarded(async (req, res) => {
-            const user = await target(req, res);
-            if (!user) return;
-            const body = (req.body ?? {}) as AnyRecord;
-            const patch: AnyRecord = {};
-            let signOut = false;
-            if (typeof body.suspended === 'boolean') {
-                Object.assign(
-                    patch,
-                    body.suspended
-                        ? {
-                              suspended: 1,
-                              suspended_at: Math.floor(Date.now() / 1000),
-                              suspended_reason: String(
-                                  body.suspended_reason ?? '',
-                              ),
-                          }
-                        : {
-                              suspended: 0,
-                              suspended_at: null,
-                              suspended_reason: null,
-                          },
-                );
-                signOut ||= body.suspended;
-            }
-            if (typeof body.password === 'string') {
-                if (body.password.length < 8)
-                    return fail(
-                        res,
-                        400,
-                        'weak_password',
-                        'Password: at least 8 characters.',
-                    );
-                patch.password = await bcrypt.hash(body.password, 8);
-                signOut = true;
-            }
-            if (typeof body.requires_password_change === 'boolean')
-                patch.requires_password_change = body.requires_password_change
-                    ? 1
-                    : 0;
-            if (typeof body.email === 'string') {
-                const email = body.email.trim().toLowerCase();
-                const owner = await stores().user.findEmailOwner(email);
-                if (owner && owner.id !== user.id)
-                    return fail(
-                        res,
-                        409,
-                        'email_taken',
-                        `The address ${email} already belongs to an account.`,
-                    );
-                Object.assign(patch, { email, clean_email: cleanEmail(email) });
-            }
-            if (Array.isArray(body.taskbar_items))
-                patch.taskbar_items = JSON.stringify(body.taskbar_items);
-            if (Object.keys(patch).length)
-                await stores().user.update(user.id, patch);
-            if (body.metadata && typeof body.metadata === 'object')
-                await stores().user.updateMetadata(user.id, body.metadata);
-            if (signOut) await endSessions(user.id);
-            res.json({ user: await userRow(user.username) });
-        }),
-    );
+    extension.patch('/admin-api/users/:username', route, guarded(patchAccount));
 
     extension.post(
         '/admin-api/users/:username/end-sessions',
