@@ -20,7 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import UIWindow from '../UIWindow.js';
+import UIWindow, { attach_dashboard_app_drawer } from '../UIWindow.js';
 import UIContextMenu from '../UIContextMenu.js';
 import UIAlert from '../UIAlert.js';
 import UIWindowSaveAccount from '../UIWindowSaveAccount.js';
@@ -229,6 +229,30 @@ async function UIDashboard (options) {
         $item.addClass('active').attr('aria-current', 'page');
     };
 
+    // Account and Files wear the apps' drawer, as the other apps do: minimize
+    // and close both go back to the launcher.
+    let builtinDrawer = null;
+    const syncBuiltinDrawer = (builtin) => {
+        if ( ! builtin ) {
+            if ( builtinDrawer ) builtinDrawer.hidden = true;
+            return;
+        }
+        if ( ! builtinDrawer ) {
+            const toLauncher = () => $el_window.find('.dashboard-sidebar-item[data-section="apps"]').trigger('click');
+            builtinDrawer = attach_dashboard_app_drawer(null, {
+                app: builtin.name,
+                title: builtin.title,
+                icon: builtin.icon,
+                host: el_window,
+                on_minimize: toLauncher,
+                on_close: toLauncher,
+            });
+        }
+        builtinDrawer.hidden = false;
+        builtinDrawer.querySelector('.dashboard-app-drawer-title').textContent = builtin.title;
+        builtinDrawer.querySelector('.dashboard-app-drawer-icon').src = builtin.icon;
+    };
+
     // Account and Files (gui_params.launcher_apps) name the browser tab after
     // themselves; Account's pages show its menu.
     const syncBuiltinTabIdentity = (section) => {
@@ -244,6 +268,7 @@ async function UIDashboard (options) {
         const builtin = builtinAppIdentity(app);
         if ( builtin ) setTabIdentity(builtin.title, builtin.icon);
         else restoreTabIdentity();
+        syncBuiltinDrawer(builtin && { name: app, ...builtin });
     };
 
     // Remove `?ref=...` from the URL, keeping the path and tab hash (mirrors

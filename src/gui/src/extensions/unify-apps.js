@@ -48,7 +48,9 @@ import { launcherAppsEnabled } from '../helpers/launcherRoutes.js';
 const setting = (key) => (window.gui_params || {})[key] === true;
 const appUrl = (name) => `${location.origin}/app/${encodeURIComponent(name)}`;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const signedIn = () => !!document.querySelector('.window-dashboard');
+// Signed in on the dashboard (and over its apps). Not on Desktop View: its
+// drawer stands alone there, with no apps button beside it.
+const signedIn = () => !!document.querySelector('.window-dashboard') && ! document.body.classList.contains('desktop-view');
 
 const GRID = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="currentColor">'
     + [5, 12, 19].map((y) => [5, 12, 19].map((x) => `<circle cx="${x}" cy="${y}" r="2.1"/>`).join('')).join('')
@@ -274,7 +276,7 @@ function mount () {
 function placeButton () {
     const bar = document.querySelector('.dashboard-topbar .dashboard-user-options');
     const topbar = !! bar && barShown({ topbar: true, bare: !! bar.closest('.dashboard-topbar-bare'), wide: matchMedia('(min-width: 769px)').matches });
-    const inTopbar = appsButtonInTopbar({ topbar, appWindowShown: appWindowShown() });
+    const inTopbar = appsButtonInTopbar({ topbar, appWindowShown: appWindowShown() || builtinDrawerShown() });
     const home = inTopbar ? bar : document.body;
     if ( btn.parentNode === home ) return;
     close();
@@ -286,6 +288,11 @@ function placeButton () {
 // An app's window shown over the dashboard covers its top bar.
 function appWindowShown () {
     return [...document.querySelectorAll('.window.window-app')].some((w) => w.offsetWidth > 0 && getComputedStyle(w).visibility !== 'hidden');
+}
+
+// Account and Files wear an app's drawer: the button sits beside it, as over any app.
+function builtinDrawerShown () {
+    return !! document.querySelector('.window-dashboard > .dashboard-app-drawer:not([hidden])');
 }
 
 // ---------------------------------------------------------------- tiles in new tabs
