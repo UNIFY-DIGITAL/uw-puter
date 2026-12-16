@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2024-present Puter Technologies Inc.
+ * Modified by Unify Works, 2026-12 (see MODIFICATIONS.md).
  *
  * This file is part of Puter.
  *
@@ -63,6 +64,7 @@ import type { RecursiveRecord } from '../../stores/systemKv/SystemKVStore';
 import { LOCAL_UNLIMITED_USER } from '../../data/subPolicies/localUnlimitedUserPolicy.js';
 import { SUB_POLICIES } from '../../data/subPolicies/index.js';
 import { REGISTERED_USER_FREE } from '../../data/subPolicies/registeredUserFreePolicy.js';
+import { toMicroCents } from './utils.js';
 import { runWithConcurrencyLimitSettled } from '../../util/concurrency.js';
 
 // -- Types ------------------------------------------------------------
@@ -517,9 +519,11 @@ export class MeteringService extends PuterService {
      * display figures from the same allowance metering actually enforces.
      */
     getRegisteredPolicy(id: string): SubscriptionPolicy | undefined {
-        return [...this.extraPolicies, ...SUB_POLICIES].find(
-            (p) => p.id === id,
-        );
+        return [
+            ...this.extraPolicies,
+            this.#freePolicy(),
+            ...SUB_POLICIES,
+        ].find((p) => p.id === id);
     }
 
     /**
@@ -2101,6 +2105,26 @@ export class MeteringService extends PuterService {
         };
     }
 
+    /**
+     * The built-in free plan, with the monthly allowance a self-hosted server
+     * sets in config (`freeMonthUsageAllowance`, in dollars) when it sets one.
+     * Read where the plan is resolved: a restart with a new value applies to
+     * everyone, including whoever already spent the old one this month.
+     */
+    #freePolicy(): SubscriptionPolicy {
+        const dollars = this.config.freeMonthUsageAllowance;
+        if (
+            typeof dollars !== 'number' ||
+            !Number.isFinite(dollars) ||
+            dollars < 0
+        )
+            return REGISTERED_USER_FREE as SubscriptionPolicy;
+        return {
+            ...REGISTERED_USER_FREE,
+            monthUsageAllowance: toMicroCents(dollars),
+        } as SubscriptionPolicy;
+    }
+
     /** `lookupFailed`: the applied side failed, or the allowance read did. */
     async #resolveActorSubscription(actor: Actor): Promise<{
         policy: SubscriptionPolicy;
@@ -2129,6 +2153,7 @@ export class MeteringService extends PuterService {
 
         const availablePolicies: SubscriptionPolicy[] = [
             ...this.extraPolicies,
+            this.#freePolicy(),
             ...SUB_POLICIES,
             // The policy, not the id: this list is searched by `id`, so putting
             // the bare string in it resolved nothing and left a deployment that
@@ -2166,7 +2191,7 @@ export class MeteringService extends PuterService {
                 ` '${REGISTERED_USER_FREE.id}'`,
         );
         return {
-            policy: REGISTERED_USER_FREE as SubscriptionPolicy,
+            policy: this.#freePolicy(),
             lookupFailed: resolverFailed,
             fromDefault,
         };

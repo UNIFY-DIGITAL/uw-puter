@@ -2487,6 +2487,79 @@ describe('MeteringService', () => {
         });
     });
 
+    describe('freeMonthUsageAllowance (config)', () => {
+        // A self-hosted server sets what each person may spend a month on
+        // the free plan, in dollars; it is read where the plan is resolved,
+        // so a restart with a new value applies to everyone at once.
+        const cfg = () =>
+            (target as unknown as { config: Record<string, unknown> }).config;
+        const restart = () =>
+            (
+                target as unknown as { subscriptionCache: Map<string, unknown> }
+            ).subscriptionCache.clear();
+        let saved: unknown;
+        beforeEach(() => {
+            saved = cfg().freeMonthUsageAllowance;
+        });
+        afterEach(() => {
+            cfg().freeMonthUsageAllowance = saved;
+            restart();
+        });
+
+        it('is $0.50 when the server sets none', async () => {
+            delete cfg().freeMonthUsageAllowance;
+            const policy = await target.getActorSubscription(makeActor());
+            expect(policy.id).toBe(DEFAULT_FREE_SUBSCRIPTION);
+            expect(policy.monthUsageAllowance).toBe(toMicroCents(0.5));
+        });
+
+        it('sets the free plan\'s monthly allowance', async () => {
+            cfg().freeMonthUsageAllowance = 2;
+            const policy = await target.getActorSubscription(makeActor());
+            expect(policy.id).toBe(DEFAULT_FREE_SUBSCRIPTION);
+            expect(policy.monthUsageAllowance).toBe(toMicroCents(2));
+            expect(policy.monthlyStorageAllowance).toBeGreaterThan(0);
+        });
+
+        it('gives someone who spent the old allowance the difference once the server raises it and restarts', async () => {
+            cfg().freeMonthUsageAllowance = 0.5;
+            const person = makeActor();
+            await target.incrementUsage(person, 'kv:read', 1, toMicroCents(0.6));
+            expect(await target.getRemainingUsage(person)).toBe(0);
+            cfg().freeMonthUsageAllowance = 1;
+            restart();
+            // Only what the old allowance covered was charged to it ($0.50 of
+            // the $0.60): the rest of the new allowance is theirs.
+            expect(await target.getRemainingUsage(person)).toBe(
+                toMicroCents(1) - toMicroCents(0.5),
+            );
+        });
+
+        it('ignores a value that is not a number of dollars from zero up', async () => {
+            for (const bad of ['lots', -1, null, '', Number.NaN]) {
+                cfg().freeMonthUsageAllowance = bad;
+                restart();
+                const policy = await target.getActorSubscription(makeActor());
+                expect(policy.monthUsageAllowance, String(bad)).toBe(
+                    toMicroCents(0.5),
+                );
+            }
+        });
+
+        it('leaves other plans alone', async () => {
+            cfg().freeMonthUsageAllowance = 2;
+            target.registerPolicy({
+                id: 'config-other-plan',
+                monthUsageAllowance: toMicroCents(9),
+                monthlyStorageAllowance: 1024,
+            });
+            target.registerSubscriptionResolver(async () => 'config-other-plan');
+            const policy = await target.getActorSubscription(makeActor());
+            expect(policy.id).toBe('config-other-plan');
+            expect(policy.monthUsageAllowance).toBe(toMicroCents(9));
+        });
+    });
+
     describe('setMonthAllowance / getMonthAllowance', () => {
         const paidPolicy = (id: string, dollars: number) => {
             const policy = {

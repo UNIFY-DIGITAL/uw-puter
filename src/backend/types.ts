@@ -1156,6 +1156,12 @@ interface IConfigOptional {
     //Metering
     unlimitedMetering?: boolean;
     /**
+     * What each account on the free plan may spend a month, in dollars (AI, and
+     * the other metered use that counts against the same allowance). Unset: the
+     * built-in $0.50.
+     */
+    freeMonthUsageAllowance?: number;
+    /**
      * Fleet-wide spend rate, in micro-cents per minute, past which the metering
      * service raises an alarm. There is no defensible default here — the right
      * number is a multiple of what this deployment's own traffic normally
