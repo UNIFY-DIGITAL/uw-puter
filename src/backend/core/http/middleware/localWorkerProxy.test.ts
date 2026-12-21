@@ -21,7 +21,10 @@ import type { Request, Response } from 'express';
 import { PassThrough, Readable } from 'node:stream';
 import { describe, expect, it, vi } from 'vitest';
 import type { IConfig } from '../../../types';
-import { createLocalWorkerProxyMiddleware } from './localWorkerProxy.ts';
+import {
+    createLocalWorkerProxyMiddleware,
+    isLocalWorkerRequest,
+} from './localWorkerProxy.ts';
 
 const ENABLED = {
     workers: { localServer: 'http://127.0.0.1:8787' },
@@ -43,6 +46,12 @@ class FakeRes extends PassThrough {
     setHeader(key: string, value: string) {
         this.headers[key.toLowerCase()] = value;
         return this;
+    }
+    getHeaderNames() {
+        return Object.keys(this.headers);
+    }
+    removeHeader(key: string) {
+        delete this.headers[key.toLowerCase()];
     }
     override destroy(err?: Error) {
         this.destroyed_ = true;
@@ -225,6 +234,45 @@ describe('createLocalWorkerProxyMiddleware', () => {
         expect(await fetchRequest.text()).toBe('payload');
     });
 
+    // Modified by Unify Works (see MODIFICATIONS.md): workers on a domain of the server's own.
+    it('dispatches workers.domain hosts with the origin browsers use', async () => {
+        const names: string[] = [];
+        let received: unknown;
+        const middleware = createLocalWorkerProxyMiddleware(
+            {
+                workers: { localServer: true, domain: 'workers.example.com' },
+                protocol: 'https',
+            } as unknown as IConfig,
+            makeLayers((name, request) => {
+                names.push(name);
+                received = request;
+                return makeWorkerResponse(204, {}, null);
+            }),
+        );
+        const next = vi.fn();
+
+        await middleware(
+            makeReq({ hostname: 'demo.workers.puter.localhost' }),
+            new FakeRes() as unknown as Response,
+            next,
+        );
+        expect(next).toHaveBeenCalledTimes(1);
+
+        await middleware(
+            makeReq({
+                hostname: 'room.workers.example.com',
+                originalUrl: '/api',
+                headers: { host: 'room.workers.example.com' },
+            }),
+            new FakeRes() as unknown as Response,
+            vi.fn(),
+        );
+        expect(names).toEqual(['room']);
+        expect((received as unknown as globalThis.Request).url).toBe(
+            'https://room.workers.example.com/api',
+        );
+    });
+
     it('sends no request body for GET and HEAD', async () => {
         const bodies: (ReadableStream | null)[] = [];
         const middleware = createLocalWorkerProxyMiddleware(
@@ -307,6 +355,43 @@ describe('createLocalWorkerProxyMiddleware', () => {
         expect(next).not.toHaveBeenCalled();
     });
 
+    // Modified by Unify Works (see MODIFICATIONS.md): the worker owns CORS, as on Cloudflare.
+    it("sends the worker's CORS headers in place of the server's", async () => {
+        const res = new FakeRes();
+        res.setHeader('Access-Control-Allow-Origin', 'http://app.example');
+        res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+        res.setHeader('Access-Control-Allow-Private-Network', 'true');
+        res.setHeader('Vary', 'Origin');
+        const middleware = createLocalWorkerProxyMiddleware(
+            ENABLED,
+            makeLayers(() =>
+                makeWorkerResponse(
+                    200,
+                    {
+                        'Access-Control-Allow-Origin': '*',
+                        'Access-Control-Allow-Headers': 'x-room-proof',
+                    },
+                    null,
+                ),
+            ),
+        );
+
+        await middleware(
+            makeReq({
+                hostname: 'demo.workers.puter.localhost',
+                method: 'OPTIONS',
+            }),
+            res as unknown as Response,
+            vi.fn(),
+        );
+
+        expect(res.headers).toEqual({
+            'access-control-allow-origin': '*',
+            'access-control-allow-headers': 'x-room-proof',
+            vary: 'Origin',
+        });
+    });
+
     it('ends the response immediately when the worker returns no body', async () => {
         const res = new FakeRes();
         const middleware = createLocalWorkerProxyMiddleware(
@@ -368,5 +453,26 @@ describe('createLocalWorkerProxyMiddleware', () => {
         );
 
         expect(next).toHaveBeenCalledWith(failure);
+    });
+});
+
+// Modified by Unify Works (see MODIFICATIONS.md): the server's OPTIONS
+// short-circuit leaves these to the worker.
+describe('isLocalWorkerRequest', () => {
+    const zoned = {
+        workers: { localServer: true, domain: 'workers.example.com' },
+    } as unknown as IConfig;
+
+    it.each([
+        ['a worker host', zoned, 'room.workers.example.com', true],
+        ['a worker host with a port', zoned, 'Room.Workers.Example.Com:8080', true],
+        ['the bare zone', zoned, 'workers.example.com', false],
+        ['another host', zoned, 'api.example.com', false],
+        ['no hostname', zoned, null, false],
+        ['local workers off', {} as IConfig, 'room.workers.puter.localhost', false],
+    ])('%s', (_label, config, hostname, expected) => {
+        expect(
+            isLocalWorkerRequest(makeReq({ hostname, method: 'OPTIONS' }), config),
+        ).toBe(expected);
     });
 });

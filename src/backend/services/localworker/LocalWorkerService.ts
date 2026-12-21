@@ -1,3 +1,4 @@
+import { lookup } from 'node:dns/promises';
 import { Miniflare, RequestInit as MiniflareRequestInit } from 'miniflare';
 import { puterServices } from '..';
 import { makeActor } from '../../core';
@@ -7,6 +8,7 @@ import {
     WORKER_COMPATIBILITY_DATE,
     WORKER_COMPATIBILITY_FLAGS,
 } from '../../drivers/workers/WorkerDriver';
+import { localWorkerUrl } from '../../drivers/workers/workerHost';
 import { puterStores } from '../../stores';
 import type { SubdomainRow } from '../../stores/subdomain/SubdomainStore';
 import { LayerInstances } from '../../types';
@@ -85,6 +87,7 @@ export class LocalWorkerService extends PuterService {
         extraBindings: Record<string, string>,
     ) {
         await this.#disposeWorker(key);
+        const endpointAllow = await this.#endpointAllow();
         try {
             const mf = new Miniflare({
                 modules: false,
@@ -95,7 +98,7 @@ export class LocalWorkerService extends PuterService {
                     network: {
                         allow: this.config.workers?.allowLanAccess
                             ? ['public', 'local', 'private']
-                            : ['public', 'local'],
+                            : ['public', 'local', ...endpointAllow],
                         deny: [LINK_LOCAL_RANGE],
                         tlsOptions: { trustBrowserCas: true },
                     },
@@ -124,14 +127,29 @@ export class LocalWorkerService extends PuterService {
         }
     }
 
-    /**
-     * Local analogue of the production worker URL, matching the host the local
-     * worker proxy dispatches on (`<name>.workers.puter.localhost`). Clients
-     * rely on `create` returning a usable `url`.
-     */
     #localWorkerUrl(workerName: string): string {
-        const port = this.config.port ? `:${this.config.port}` : '';
-        return `http://${workerName}.workers.puter.localhost${port}`;
+        return localWorkerUrl(this.config, workerName);
+    }
+
+    /**
+     * The addresses `puter_endpoint` resolves to, so a worker reaches this
+     * server's API also when it sits on a private network (behind a proxy in
+     * the same Docker network). Modified by Unify Works (see
+     * MODIFICATIONS.md).
+     */
+    async #endpointAllow(): Promise<string[]> {
+        if (this.config.workers?.allowLanAccess) return [];
+        try {
+            const host = new URL(
+                this.config.api_base_url ?? '',
+            ).hostname.replace(/^\[|\]$/g, '');
+            const addresses = await lookup(host, { all: true });
+            return addresses.map(({ address, family }) =>
+                family === 6 ? `${address}/128` : `${address}/32`,
+            );
+        } catch {
+            return [];
+        }
     }
     async cfCallLocal(workerName: string, request: Request) {
         let mf = activeWorkers.get(workerName);
@@ -163,6 +181,8 @@ export class LocalWorkerService extends PuterService {
             body: hasBody ? (request.body as unknown as BodyInit) : undefined,
             // `duplex: 'half'` is required by undici when body is a stream.
             ...(hasBody ? { duplex: 'half' } : {}),
+            // A worker's redirect goes to the browser, as on Cloudflare.
+            redirect: 'manual',
         } as unknown as MiniflareRequestInit);
     }
     /**
@@ -185,6 +205,8 @@ export class LocalWorkerService extends PuterService {
             body: hasBody ? (request.body as unknown as BodyInit) : undefined,
             // `duplex: 'half'` is required by undici when body is a stream.
             ...(hasBody ? { duplex: 'half' } : {}),
+            // A worker's redirect goes to the browser, as on Cloudflare.
+            redirect: 'manual',
         } as unknown as MiniflareRequestInit)) as unknown as Response;
     }
 

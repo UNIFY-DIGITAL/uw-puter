@@ -24,7 +24,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 globalThis.window = globalThis.window ?? {};
 globalThis.i18n = globalThis.i18n ?? ((key) => key);
 
-const { confirmUrlFileAccess, urlFileLaunchOptions } = await import('./confirmUrlFileAccess.js');
+const { confirmUrlFileAccess, isFileRefusal, urlFileLaunchOptions } = await import('./confirmUrlFileAccess.js');
 
 const APP = 'app-uid-1';
 const FILE = '/alice/Documents/notes.txt';
@@ -140,5 +140,40 @@ describe('confirmUrlFileAccess', () => {
             .resolves.toBeNull();
         expect(stat).not.toHaveBeenCalled();
         expect(permissionDialog).not.toHaveBeenCalled();
+    });
+});
+
+// Unify Works (see MODIFICATIONS.md): a refused file turns into a request for access.
+describe('confirmUrlFileAccess — a file the user cannot reach', () => {
+    it('tells the caller why the stat failed, and asks nothing', async () => {
+        const refusal = { code: 'subject_does_not_exist' };
+        const stat = vi.fn(async () => { throw refusal; });
+        const onUnreachable = vi.fn();
+        await expect(confirmUrlFileAccess(
+            { uid: FILE_UID, appUid: APP }, { ...deps(stat), onUnreachable },
+        )).resolves.toBeNull();
+        expect(onUnreachable).toHaveBeenCalledWith(refusal);
+        expect(permissionDialog).not.toHaveBeenCalled();
+    });
+
+    it('is not told anything for a file it can reach', async () => {
+        const stat = vi.fn(async () => ({ uid: FILE_UID, path: FILE, is_dir: false }));
+        const onUnreachable = vi.fn();
+        await confirmUrlFileAccess({ uid: FILE_UID, appUid: APP }, { ...deps(stat), onUnreachable });
+        expect(onUnreachable).not.toHaveBeenCalled();
+    });
+});
+
+describe('isFileRefusal', () => {
+    it('counts the server refusing the file, however it is wrapped', () => {
+        expect(isFileRefusal({ code: 'subject_does_not_exist' })).toBe(true);
+        expect(isFileRefusal({ error: { code: 'forbidden' } })).toBe(true);
+        expect(isFileRefusal({ code: 'access_denied' })).toBe(true);
+    });
+
+    it('does not count a failure that says nothing about the file', () => {
+        expect(isFileRefusal(new TypeError('Failed to fetch'))).toBe(false);
+        expect(isFileRefusal({ code: 'too_many_requests' })).toBe(false);
+        expect(isFileRefusal(undefined)).toBe(false);
     });
 });

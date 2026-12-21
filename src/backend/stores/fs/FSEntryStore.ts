@@ -17,6 +17,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { workerPublicUrl } from '../../drivers/workers/workerHost.js';
 import { statfs } from 'node:fs/promises';
 import { posix as pathPosix } from 'node:path';
 import { assertNormalized } from '../../services/fs/resolveNode.js';
@@ -252,9 +253,9 @@ export class FSEntryStore extends PuterStore {
 
     // Static hosting for user sites lives at `*.{static_hosting_domain}`
     // (typically `puter.site`). Workers deploy as subdomain rows prefixed
-    // `workers.puter.<name>` and are exposed at `<name>.puter.work` — that
-    // mapping is hardcoded in `WorkerDriver`, mirrored here so the URL we
-    // return matches the deployment domain.
+    // `workers.puter.<name>` and are exposed where `WorkerDriver` says
+    // (`workerPublicUrl`), so the URL we return matches the deployment.
+    // Modified by Unify Works (see MODIFICATIONS.md).
     #buildFsEntrySubdomains(rows: Array<{ uuid: string; subdomain: string }>): {
         subdomains: FSEntrySubdomain[];
         workers: FSEntrySubdomain[];
@@ -262,7 +263,6 @@ export class FSEntryStore extends PuterStore {
         const protocol = this.config.protocol ?? 'https';
         const siteDomain = this.config.static_hosting_domain ?? 'puter.site';
         const workerPrefix = 'workers.puter.';
-        const workerDomain = 'puter.work';
 
         const subdomains: FSEntrySubdomain[] = [];
         const workers: FSEntrySubdomain[] = [];
@@ -272,7 +272,7 @@ export class FSEntryStore extends PuterStore {
                 workers.push({
                     uuid: row.uuid,
                     subdomain: row.subdomain,
-                    address: `${protocol}://${workerName}.${workerDomain}`,
+                    address: workerPublicUrl(this.config, workerName),
                 });
                 continue;
             }

@@ -440,6 +440,12 @@ export interface IWorkersConfig {
      * default; public addresses and this machine are always reachable.
      */
     allowLanAccess?: boolean;
+    /**
+     * With `localServer`: the zone workers answer on, `<name>.<domain>`
+     * (default `workers.puter.localhost`). Added by Unify Works (see
+     * MODIFICATIONS.md).
+     */
+    domain?: string;
     [key: string]: string | boolean | undefined;
 }
 

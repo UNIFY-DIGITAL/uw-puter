@@ -277,6 +277,24 @@ describe('LocalWorkerService.cfDeployLocal', () => {
         expect(after.status).toBe(404);
     }, 60_000);
 
+    it("passes a worker's redirect to the caller instead of following it", async () => {
+        const name = `lws-redirect-${Date.now()}`;
+        await localWorkers.cfDeployLocal(
+            name,
+            'test-authorization',
+            `addEventListener('fetch', (e) => {
+                e.respondWith(new Response(null, { status: 303, headers: { location: 'http://nowhere.invalid/page' } }));
+            });`,
+        );
+        const res = await localWorkers.cfCallLocal(
+            name,
+            new Request('http://worker.localhost/go'),
+        );
+        expect(res.status).toBe(303);
+        expect(res.headers.get('location')).toBe('http://nowhere.invalid/page');
+        await localWorkers.cfDeleteLocal(name);
+    }, 60_000);
+
     it('reaches this machine, but not link-local or LAN addresses by default', async () => {
         const local = createServer((_req, res) => res.end('reached'));
         await new Promise<void>((r) => local.listen(0, '127.0.0.1', r));

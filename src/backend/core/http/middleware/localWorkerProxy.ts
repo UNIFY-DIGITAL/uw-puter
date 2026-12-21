@@ -23,6 +23,10 @@ import type { puterClients } from '../../../clients';
 import type { puterServices } from '../../../services';
 import type { puterStores } from '../../../stores';
 import type { IConfig, LayerInstances } from '../../../types';
+import {
+    localWorkerDomain,
+    localWorkerNameFromHost,
+} from '../../../drivers/workers/workerHost';
 
 interface Layers {
     clients: LayerInstances<typeof puterClients>;
@@ -31,9 +35,10 @@ interface Layers {
 }
 
 // Local analogue of the production `<name>.puter.work` worker domain. Requests
-// to `<name>.workers.puter.localhost` are dispatched into a Miniflare instance
-// by `LocalWorkerService`, which mirrors the real Cloudflare dispatch path.
-const WORKER_HOST_SUFFIX = 'workers.puter.localhost';
+// to `<name>.<workers.domain>` (default `workers.puter.localhost`) are
+// dispatched into a Miniflare instance by `LocalWorkerService`, which mirrors
+// the real Cloudflare dispatch path. Modified by Unify Works: the zone is set
+// by `workers.domain` (see MODIFICATIONS.md).
 
 // Minimal WHATWG-Response shape we consume from Miniflare's `dispatchFetch`.
 // It isn't the Node global `Response`, so we type it structurally rather than
@@ -51,24 +56,37 @@ function normalizeHost(value: string | undefined | null): string | null {
     return trimmed.split(':')[0] || null;
 }
 
-// `<name>.workers.puter.localhost` → `name`. Returns null for the bare zone or
-// any host outside it. Flip this if your dev DNS puts the name elsewhere.
-function workerNameFromHost(host: string): string | null {
-    if (host === WORKER_HOST_SUFFIX) return null;
-    if (!host.endsWith(`.${WORKER_HOST_SUFFIX}`)) return null;
-    const prefix = host.slice(0, host.length - WORKER_HOST_SUFFIX.length - 1);
-    return prefix.split('.')[0] || null;
-}
-
 /** Whether a port-less hostname is one the local worker proxy answers. */
-export const isLocalWorkerHost = (hostName: string): boolean =>
-    workerNameFromHost(hostName) !== null;
+export const isLocalWorkerHost = (
+    hostName: string,
+    config: Pick<IConfig, 'workers'>,
+): boolean => localWorkerNameFromHost(config, hostName) !== null;
+
+/**
+ * Whether the local worker proxy will answer this request. The server's OPTIONS
+ * short-circuit lets these through: a worker answers its own preflights, as on
+ * Cloudflare (its router allows the headers it is asked for). Modified by Unify
+ * Works (see MODIFICATIONS.md).
+ */
+export const isLocalWorkerRequest = (
+    req: Parameters<RequestHandler>[0],
+    config: Pick<IConfig, 'workers'>,
+): boolean => {
+    if (!config.workers?.localServer) return false;
+    const host = normalizeHost(req.hostname);
+    return !!host && isLocalWorkerHost(host, config);
+};
 
 // Express (Node) request → WHATWG Request the Worker's `fetch(request)` sees.
 // Must run BEFORE any body-parsing middleware so `req` is still an unconsumed
 // stream; otherwise the Worker gets an empty body on POST/PUT.
-function toFetchRequest(req: Parameters<RequestHandler>[0]): Request {
-    const url = `http://${req.headers.host ?? WORKER_HOST_SUFFIX}${req.originalUrl}`;
+// The worker sees the origin browsers used (`protocol`), which signed requests cover.
+function toFetchRequest(
+    req: Parameters<RequestHandler>[0],
+    protocol: string,
+    zone: string,
+): Request {
+    const url = `${protocol}://${req.headers.host ?? zone}${req.originalUrl}`;
 
     const headers = new Headers();
     for (const [key, value] of Object.entries(req.headers)) {
@@ -97,6 +115,11 @@ function sendFetchResponse(
     response: FetchResponse,
 ): void {
     res.status(response.status);
+    // The worker's CORS headers alone, as on Cloudflare: drop the ones
+    // Puter's own CORS middleware set earlier (Unify Works, see MODIFICATIONS.md).
+    for (const name of res.getHeaderNames()) {
+        if (name.startsWith('access-control-')) res.removeHeader(name);
+    }
     response.headers.forEach((value, key) => {
         // Node manages framing headers itself; forwarding them corrupts the
         // response (double content-length, stale transfer-encoding).
@@ -116,9 +139,9 @@ function sendFetchResponse(
 }
 
 /**
- * Serves local Workers on `*.workers.puter.localhost` by dispatching into
- * Miniflare via `LocalWorkerService`. No-op unless `config.workers.localServer`
- * is set — production keeps hitting real Cloudflare through `WorkerDriver`.
+ * Serves local Workers on `*.<workers.domain>` by dispatching into Miniflare
+ * via `LocalWorkerService`. No-op unless `config.workers.localServer` is set —
+ * production keeps hitting real Cloudflare through `WorkerDriver`.
  *
  * Mount this BEFORE the body-parsing middleware in `server.ts` so the Worker
  * receives the raw request stream.
@@ -132,16 +155,19 @@ export const createLocalWorkerProxyMiddleware = (
     }
 
     const localWorkerService = layers.services.localworkerservice;
+    const zone = localWorkerDomain(config);
+    const protocol =
+        config.workers.domain && config.protocol === 'https' ? 'https' : 'http';
 
     return async (req, res, next) => {
         const host = normalizeHost(req.hostname);
         if (!host) return next();
 
-        const workerName = workerNameFromHost(host);
+        const workerName = localWorkerNameFromHost(config, host);
         if (!workerName) return next();
 
         try {
-            const fetchRequest = toFetchRequest(req);
+            const fetchRequest = toFetchRequest(req, protocol, zone);
             const response = (await localWorkerService.cfCallLocal(
                 workerName,
                 fetchRequest,

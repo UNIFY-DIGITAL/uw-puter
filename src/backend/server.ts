@@ -91,7 +91,10 @@ import {
     isMainPipelineClaim,
 } from './core/http/middleware/hostRedirects';
 import { createEgressMeteringMiddleware } from './core/http/middleware/egressMetering';
-import { createLocalWorkerProxyMiddleware } from './core/http/middleware/localWorkerProxy';
+import {
+    createLocalWorkerProxyMiddleware,
+    isLocalWorkerRequest,
+} from './core/http/middleware/localWorkerProxy';
 import { createPuterSiteMiddleware } from './core/http/middleware/puterSite';
 import { PuterRouter } from './core/http/PuterRouter';
 import {
@@ -528,6 +531,12 @@ export class PuterServer {
         // controller, which builds the real response.
         this.#app.options('/*splat', (req, res, next) => {
             if (activeSubdomain(req) === 'dav') {
+                next();
+                return;
+            }
+            // A local worker answers its own preflight (the proxy below).
+            // Modified by Unify Works (see MODIFICATIONS.md).
+            if (isLocalWorkerRequest(req, this.#config)) {
                 next();
                 return;
             }

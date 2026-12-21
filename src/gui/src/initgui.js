@@ -48,6 +48,8 @@ import UIWindowRecoverPassword from './UI/UIWindowRecoverPassword.js';
 import { PROCESS_RUNNING } from './definitions.js';
 import { isAttestedOrigin } from './helpers/attestedOrigin.js';
 import confirm_before_unload from './helpers/confirmBeforeUnload.js';
+import { clear_share_request_params, share_request_from } from './helpers/accessRequest.js';
+import { open_share_request } from './UI/UIWindowRequestAccess.js';
 import create_access_token from './helpers/createAccessToken.js';
 import create_gui_token from './helpers/createGuiToken.js';
 import {
@@ -263,6 +265,7 @@ const postAuthActions = async (action) => {
                 UIDesktop({ desktop_fsentry: desktop_fsentry });
             });
         }
+        open_share_request_from_link();
     }
     // -------------------------------------------------------------------------------------
     // Dashboard mode
@@ -397,6 +400,7 @@ const postAuthActions = async (action) => {
                 });
             })();
         }
+        open_share_request_from_link();
     }
     // -------------------------------------------------------------------------------------
     // If embedded in a popup, send the token to the opener and close the popup
@@ -1209,6 +1213,18 @@ if (jQuery) {
             };
         }
     }
+}
+
+/**
+ * An owner's answer to a request for access (`?share-request=<uid>&share-with=
+ * <username>`, from the request's message): the item's Share dialog with the
+ * person who asked filled in. Modified by Unify Works (see MODIFICATIONS.md).
+ */
+function open_share_request_from_link () {
+    const request = share_request_from(new URLSearchParams(window.location.search));
+    if ( ! request || window.user?.is_temp ) return;
+    clear_share_request_params();
+    open_share_request(request).catch(() => {});
 }
 
 /**

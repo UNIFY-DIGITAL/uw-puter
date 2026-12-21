@@ -50,11 +50,13 @@ COPY . .
 # Compile backend TS, then build GUI + puter-js webpack bundles in
 # parallel. The GUI/puter-js bundles are how /dist/bundle.min.{js,css}
 # and /sdk/puter.js fall back to local assets when the kernel-config
-# CDN keys are unset.
+# CDN keys are unset. The worker preambles (src/worker/dist) are built from
+# puter-js, so that workers run here deploy (Unify Works: workers.localServer,
+# see MODIFICATIONS.md).
 RUN npm run build:ts
 RUN set -e; \
     (cd src/gui && node ./build.js) & gui_pid=$!; \
-    (cd src/puter-js && npm run build) & pjs_pid=$!; \
+    (cd src/puter-js && npm run build && cd ../worker && npm run build) & pjs_pid=$!; \
     wait $gui_pid; \
     wait $pjs_pid
 

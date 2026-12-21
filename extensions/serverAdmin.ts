@@ -147,6 +147,88 @@ async function endSessions(userId: number): Promise<void> {
 }
 
 /**
+ * What `username` may do with the item `uid` through what was shared with them
+ * directly, on the item or on a folder above it: 'write', 'read' or null. Unify
+ * Works modification (see MODIFICATIONS.md).
+ */
+export async function sharedAccessOf(
+    username: string,
+    uid: string,
+): Promise<'write' | 'read' | null> {
+    const [holder] = await db().read(
+        'SELECT `id` FROM `user` WHERE `username` = ?',
+        [username],
+    );
+    if (!holder) return null;
+    const uids: string[] = [];
+    let at: string | null = uid;
+    // A share on any folder above the item covers it too; 64 levels is deeper than any real tree.
+    for (let i = 0; at && i < 64; i++) {
+        uids.push(at);
+        const rows: AnyRecord[] = await db().read(
+            'SELECT `parent_uid` FROM `fsentries` WHERE `uuid` = ?',
+            [at],
+        );
+        at = (rows[0]?.parent_uid as string | null | undefined) ?? null;
+    }
+    const permissions = uids.flatMap((u) => [`fs:${u}:read`, `fs:${u}:write`]);
+    const rows = (await db().read(
+        'SELECT `permission` FROM `user_to_user_permissions` WHERE `holder_user_id` = ? AND `permission` IN (' +
+            permissions.map(() => '?').join(', ') +
+            ')',
+        [(holder as AnyRecord).id, ...permissions],
+    )) as AnyRecord[];
+    if (rows.some((r) => String(r.permission).endsWith(':write')))
+        return 'write';
+    return rows.length ? 'read' : null;
+}
+
+/**
+ * Who owns a file or folder, by uid: { file: { uid, name, isDir }, owner: {
+ * uuid, username, email } }. Lets the operator's service pass a request for
+ * access on to the owner without anyone learning the owner's folders. With
+ * `?holder=<username>` it adds `holder: { username, access }`, what that person
+ * may do with it (see sharedAccessOf), so a request to edit can be checked
+ * against a share to view (Unify Works, see MODIFICATIONS.md).
+ */
+export async function fileOwner(req: Request, res: Response): Promise<void> {
+    const uid = String(req.params.uid ?? '').toLowerCase();
+    const [row] =
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(
+            uid,
+        )
+            ? await db().read(
+                  'SELECT f.`uuid`, f.`name`, f.`is_dir`, u.`uuid` AS `owner_uuid`, u.`username`, u.`email` ' +
+                      'FROM `fsentries` f JOIN `user` u ON u.`id` = f.`user_id` WHERE f.`uuid` = ?',
+                  [uid],
+              )
+            : [];
+    if (!row) {
+        fail(res, 404, 'not_found', 'No such file.');
+        return;
+    }
+    const r = row as AnyRecord;
+    const holder =
+        typeof req.query?.holder === 'string' ? req.query.holder : '';
+    res.json({
+        file: { uid: r.uuid, name: r.name, isDir: !!r.is_dir },
+        owner: {
+            uuid: r.owner_uuid,
+            username: r.username,
+            email: r.email ?? null,
+        },
+        ...(holder
+            ? {
+                  holder: {
+                      username: holder,
+                      access: await sharedAccessOf(holder, String(r.uuid)),
+                  },
+              }
+            : {}),
+    });
+}
+
+/**
  * Change an account: { suspended?, suspended_reason?, password?,
  * requires_password_change?, resetTwoFactor?, metadata? (merged), email?,
  * taskbar_items? }. Suspending, a new password or resetting two-factor signs it
@@ -320,6 +402,10 @@ if (SECRET) {
     );
 
     extension.patch('/admin-api/users/:username', route, guarded(patchAccount));
+
+    // -- Files --------------------------------------------------------
+
+    extension.get('/admin-api/files/:uid', route, guarded(fileOwner));
 
     extension.post(
         '/admin-api/users/:username/end-sessions',

@@ -46,6 +46,7 @@ import launch_app from '../helpers/launchApp.js';
 import { urlFileLaunchOptions } from '../helpers/confirmUrlFileAccess.js';
 import item_icon from '../helpers/itemIcon.js';
 import { SHARED_PATH_PARAM, clear_shared_param } from '../helpers/parseSharedPath.js';
+import UIWindowRequestAccess from './UIWindowRequestAccess.js';
 import resolve_shared_item from '../helpers/resolveSharedItem.js';
 import {
     answerNotificationReceipts,
@@ -1880,10 +1881,9 @@ async function UIDesktop (options) {
     async function open_shared_item (shared_path) {
         const stat = await resolve_shared_item(puter.fs, shared_path);
         if ( ! stat ) {
-            UIAlert({
-                message: i18n('error_user_or_path_not_found'),
-                type: 'error',
-            });
+            // Not shared with this account: say so, and offer to ask the
+            // owner (Unify Works: see MODIFICATIONS.md).
+            UIWindowRequestAccess({ shared_path });
             return false;
         }
 

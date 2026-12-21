@@ -51,6 +51,10 @@ const SHARE_MESSAGE = {
  * @param {string} [options.name] Display name; defaults to the path's basename.
  * @param {string} [options.owner] Owner's username; defaults to the first path
  *   segment, which is not the current user when a `manage` recipient opens this.
+ * @param {string} [options.recipient] Someone to fill in, such as a person
+ *   who asked for access (Unify Works: see MODIFICATIONS.md).
+ * @param {string} [options.recipient_mode] The access to offer them, 'write'
+ *   when they asked to edit (Unify Works: see MODIFICATIONS.md).
  * @param {string} [options.uid] The item's uid, when the caller has it; saves
  *   the lookup the "copy link" button otherwise makes.
  */
@@ -182,6 +186,13 @@ async function UIWindowShare (options) {
         onChange: () => { $share_btn.prop('disabled', ! picker.recipient()); },
     });
     $share_btn.prop('disabled', true);
+    // Someone the caller names (a person who asked for access) is filled in,
+    // ready to share with.
+    if ( typeof options.recipient === 'string' && options.recipient ) {
+        $recipient.val(options.recipient);
+        if ( options.recipient_mode === 'write' ) $(el_window).find('.share-mode').val('write');
+        $share_btn.prop('disabled', ! picker.recipient());
+    }
 
     // Enter shares, the way it submits the Dashboard's dialog. Bound after the
     // picker, which takes the press for itself while it is choosing a row.
