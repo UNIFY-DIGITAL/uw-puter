@@ -73,6 +73,7 @@ import apply_item_added_to_containers from '../helpers/applyItemAddedToContainer
 import parse_item_metadata from '../helpers/parseItemMetadata.js';
 import UIWindowSearch from './UIWindowSearch.js';
 import { resolve_default_app } from '../helpers/defaultApp.js';
+import { appLandingHash } from '../helpers/appLandingHash.js';
 
 async function UIDesktop (options) {
     // start a transaction if we're not in embedded or fullpage mode
@@ -1407,6 +1408,8 @@ async function UIDesktop (options) {
                 readURL: window.url_query_params.get('readURL'),
                 maximized: window.url_query_params.get('maximized'),
                 params: window.app_query_params ?? [],
+                // Unify Works: the link's fragment goes to the app.
+                url_hash: appLandingHash(window.location.hash),
                 ...urlFileLaunchOptions(window.url_query_params.get('file')),
                 ...(posargs ? {
                     args: {

@@ -112,6 +112,7 @@ import {
 } from './helpers/launcherRoutes.js';
 import { desktopViewApp, unavailableApps } from './helpers/appAccess.js';
 import { isDesktopViewPage, markDesktopView } from './UI/desktopView.js';
+import { appLandingHash } from './helpers/appLandingHash.js';
 
 /**
  * A share email names the account it went to. When another account is open,
@@ -326,6 +327,9 @@ const postAuthActions = async (action) => {
             // double-clicking it would — but the link picked both, so the user
             // is asked before the app is given the file.
             const fileLaunch = urlFileLaunchOptions(window.url_query_params.get('file'));
+            // The link's fragment goes to the app (see appLandingHash.js):
+            // read before the replaceState below drops it.
+            const url_hash = appLandingHash(window.location.hash);
             // The server titles /app/<name> pages after the app, so the
             // launch's lazy base-title capture would keep the app's name
             // forever — preset the title to fall back to when the app's
@@ -383,6 +387,7 @@ const postAuthActions = async (action) => {
                     maximized: true,
                     params: app_query_params,
                     readURL: window.url_query_params.get('readURL'),
+                    url_hash,
                     ...fileLaunch,
                     ...(app_obj ? { app_obj } : {}),
                     ...(posargs ? {

@@ -627,6 +627,10 @@ const launch_app = async (options) => {
         // ...and finally append utm_source=puter.com to the URL
         iframe_url.searchParams.append('utm_source', 'puter.com');
 
+        // Unify Works: the fragment of the /app/<name>#… link that opened it
+        // (see appLandingHash.js), the app's own address.
+        if ( options.url_hash ) iframe_url.hash = options.url_hash;
+
         // register app_instance_uid
         window.app_instance_ids.add(uuid);
 
