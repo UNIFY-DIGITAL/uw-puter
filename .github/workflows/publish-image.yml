@@ -82,6 +82,19 @@ jobs:
           username: oauth2accesstoken
           password: ${{ steps.gcp.outputs.access_token }}
 
+      - name: Build for the checks
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          load: true
+          tags: uw-puter:check
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Workers reach https addresses
+        run: tools/docker-image-tls.test.sh uw-puter:check
+
       - uses: docker/build-push-action@v6
         with:
           context: .

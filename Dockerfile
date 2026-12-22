@@ -65,10 +65,13 @@ FROM node:26-bookworm-slim
 
 WORKDIR /opt/puter
 
-# git: runtime version probe. wget: HEALTHCHECK.
+# git: runtime version probe. wget: HEALTHCHECK. ca-certificates: workers
+# (workerd) trust only the system's certificate authorities, read from
+# SSL_CERT_FILE (Unify Works, see MODIFICATIONS.md).
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends git wget && \
+    apt-get install -y --no-install-recommends git wget ca-certificates && \
     rm -rf /var/lib/apt/lists/*
+ENV SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt
 
 COPY --from=build --chown=node:node /opt/puter .
 
