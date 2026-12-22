@@ -23,6 +23,7 @@ import path from 'node:path';
 import { PuterController } from '../types.js';
 import { toAppShellView } from '../../util/appShellView.js';
 import type { PuterRouter } from '../../core/http/PuterRouter';
+import type { RouteOptions, TypedHandler } from '../../core/http/types.js';
 import type {
     PuterHomepageService,
     PageMeta,
@@ -134,10 +135,12 @@ export class HomepageController extends PuterController {
             return sendShell(req, res);
         });
 
-        const launcherPage: express.RequestHandler = (req, res, next) => {
+        // Typed as the router's handlers are, so it can be passed to it.
+        const launcherPage: TypedHandler<RouteOptions> = (req, res, next) => {
             if (!launcherRoutes()) return next();
-            if (!signedIn(req)) return res.redirect(302, '/login');
-            return sendShell(req, res);
+            if (!signedIn(req as express.Request))
+                return res.redirect(302, '/login');
+            return sendShell(req as express.Request, res);
         };
         router.get('/launcher', {}, launcherPage);
         router.get('/launcher/*splat', {}, launcherPage);

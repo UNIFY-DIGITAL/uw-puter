@@ -238,12 +238,14 @@ describe('FSEntryStore subdomain aggregation', () => {
             },
         ]);
         // Worker rows keep their `workers.puter.` prefix in the row but are
-        // advertised on the worker domain under the bare name.
+        // advertised on the worker domain under the bare name, always https
+        // on Cloudflare's puter.work, whatever the server's own protocol
+        // (`workerPublicUrl`; Unify Works modification, see MODIFICATIONS.md).
         expect(refreshed.workers).toEqual([
             {
                 uuid: expect.any(String),
                 subdomain: 'workers.puter.my-worker',
-                address: `${protocol}://my-worker.puter.work`,
+                address: 'https://my-worker.puter.work',
             },
         ]);
         expect(refreshed.hasWebsite).toBe(true);
