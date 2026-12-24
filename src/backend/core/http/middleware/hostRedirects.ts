@@ -269,7 +269,8 @@ export const createUserSubdomainNotFound = (
         ) {
             return next();
         }
-        if (localWorkers && isLocalWorkerHost(hostName)) return next();
+        // Modified by Unify Works: the zone is `workers.domain` (see MODIFICATIONS.md).
+        if (localWorkers && isLocalWorkerHost(hostName, config)) return next();
         if (!hostName.endsWith(`.${domain}`)) return next();
 
         // The claim replaces this 404, so it runs before CORS, the OPTIONS

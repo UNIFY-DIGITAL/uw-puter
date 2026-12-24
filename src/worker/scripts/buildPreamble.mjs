@@ -27,7 +27,8 @@ const preambleVersion = `${puterJsPkg.version}+${gitSha}`;
 // can be inlined into a preamble as plain declarations. It must have no imports.
 const inlineIncludes = async (filePath) => {
     const fileContents = await readFile(filePath, 'utf-8');
-    const lines = fileContents.split('\n');
+    // CRLF too (a Windows checkout): an include line must still match. Modified by Unify Works (see MODIFICATIONS.md).
+    const lines = fileContents.split(/\r?\n/);
     const expandedLines = [];
 
     for (const rawLine of lines) {

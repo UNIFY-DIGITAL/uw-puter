@@ -24,7 +24,8 @@ import UIAlert from '../UI/UIAlert.js';
 import { starts_hidden } from './startsHidden.js';
 import { append_signed_item_params } from './appendSignedItemParams.js';
 import { expand_home_path } from './expandHomePath.js';
-import { confirmUrlFileAccess } from './confirmUrlFileAccess.js';
+import { confirmUrlFileAccess, isFileRefusal } from './confirmUrlFileAccess.js';
+import UIWindowRequestAccess from '../UI/UIWindowRequestAccess.js';
 import { mintGodmodeToken, reusableGodmodeToken, trackGodmodeToken } from './godmodeTokens.js';
 import { withoutNotificationClick } from './notificationTap.js';
 import { syncBrowserPush } from './pushSync.js';
@@ -335,11 +336,31 @@ const launch_app = async (options) => {
         // `confirm_file_access` marks a file the user didn't pick — see
         // confirmUrlFileAccess. Refused, the app still opens, just without it.
         if ( options.confirm_file_access ) {
+            let refused = false;
             const entry = await confirmUrlFileAccess({
                 ...target,
                 appUid: app_info.uuid,
                 appName: app_info.name,
-            });
+            }, { onUnreachable: (e) => { refused = isFileRefusal(e); } });
+            // Unify Works (see MODIFICATIONS.md): a shared link to a file this
+            // user can't open asks for access, as a Files share link does,
+            // instead of opening the app empty.
+            if ( refused && options.file_uid ) {
+                UIWindowRequestAccess({ uid: options.file_uid });
+                endLaunchTransaction(transaction, 'file-access-refused');
+                return {
+                    launchResult: {
+                        launched: false,
+                        requestedAppName,
+                        openedAppName: null,
+                        appInstanceID: null,
+                        appUid: null,
+                        redirectedToFallback: false,
+                        deniedPrivateAccess: false,
+                        fileAccessRefused: true,
+                    },
+                };
+            }
             target = entry ? { uid: entry.uid } : null;
             // The stat'd path names the window; a refusal clears both.
             options.file_path = entry?.path;
@@ -605,6 +626,10 @@ const launch_app = async (options) => {
 
         // ...and finally append utm_source=puter.com to the URL
         iframe_url.searchParams.append('utm_source', 'puter.com');
+
+        // Unify Works: the fragment of the /app/<name>#… link that opened it
+        // (see appLandingHash.js), the app's own address.
+        if ( options.url_hash ) iframe_url.hash = options.url_hash;
 
         // register app_instance_uid
         window.app_instance_ids.add(uuid);

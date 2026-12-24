@@ -54,6 +54,8 @@ export const urlFileLaunchOptions = (value) => {
  * @param {(target: { path?: string, uid?: string }) => Promise<{ uid?: string, path?: string, is_dir?: boolean }>} [deps.stat]
  * @param {(options: object) => Promise<boolean>} [deps.permissionDialog]
  * @param {(permissions: string[], appUid: string) => Promise<boolean>} [deps.appHoldsPermissions]
+ * @param {(error: unknown) => void} [deps.onUnreachable] Told why the file
+ * could not be stat'd (Unify Works, see MODIFICATIONS.md).
  * @returns {Promise<{ uid: string, path?: string } | null>} The file as
  * stat'd, only if the user allowed it, or if they already had; `null` otherwise.
  */
@@ -63,6 +65,7 @@ export const confirmUrlFileAccess = async (
         stat = (target) => puter.fs.stat({ ...target, consistency: 'eventual' }),
         permissionDialog = UIPermissionDialog,
         appHoldsPermissions = defaultAppHoldsPermissions,
+        onUnreachable = () => {},
     } = {},
 ) => {
     if ( (! path && ! uid) || ! appUid ) return null;
@@ -73,6 +76,7 @@ export const confirmUrlFileAccess = async (
     } catch (e) {
         // A file that can't be resolved can't be signed either, so there is
         // nothing to consent to.
+        onUnreachable(e);
         return null;
     }
 
@@ -104,6 +108,20 @@ export const confirmUrlFileAccess = async (
         create: false,
     });
     return granted === true ? file : null;
+};
+
+/**
+ * Whether a failed stat was the server refusing the file. It answers alike
+ * for a file that is not there and one not shared with the user, so either
+ * way the user is shown how to ask for access. Anything else (offline, say)
+ * says nothing about the file. Unify Works (see MODIFICATIONS.md).
+ *
+ * @param {unknown} error
+ * @returns {boolean}
+ */
+export const isFileRefusal = (error) => {
+    const code = error?.code ?? error?.error?.code;
+    return code === 'subject_does_not_exist' || code === 'forbidden' || code === 'access_denied';
 };
 
 export default confirmUrlFileAccess;

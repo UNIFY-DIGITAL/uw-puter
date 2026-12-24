@@ -46,6 +46,7 @@ import launch_app from '../helpers/launchApp.js';
 import { urlFileLaunchOptions } from '../helpers/confirmUrlFileAccess.js';
 import item_icon from '../helpers/itemIcon.js';
 import { SHARED_PATH_PARAM, clear_shared_param } from '../helpers/parseSharedPath.js';
+import UIWindowRequestAccess from './UIWindowRequestAccess.js';
 import resolve_shared_item from '../helpers/resolveSharedItem.js';
 import {
     answerNotificationReceipts,
@@ -72,6 +73,7 @@ import apply_item_added_to_containers from '../helpers/applyItemAddedToContainer
 import parse_item_metadata from '../helpers/parseItemMetadata.js';
 import UIWindowSearch from './UIWindowSearch.js';
 import { resolve_default_app } from '../helpers/defaultApp.js';
+import { appLandingHash } from '../helpers/appLandingHash.js';
 
 async function UIDesktop (options) {
     // start a transaction if we're not in embedded or fullpage mode
@@ -1406,6 +1408,8 @@ async function UIDesktop (options) {
                 readURL: window.url_query_params.get('readURL'),
                 maximized: window.url_query_params.get('maximized'),
                 params: window.app_query_params ?? [],
+                // Unify Works: the link's fragment goes to the app.
+                url_hash: appLandingHash(window.location.hash),
                 ...urlFileLaunchOptions(window.url_query_params.get('file')),
                 ...(posargs ? {
                     args: {
@@ -1880,10 +1884,9 @@ async function UIDesktop (options) {
     async function open_shared_item (shared_path) {
         const stat = await resolve_shared_item(puter.fs, shared_path);
         if ( ! stat ) {
-            UIAlert({
-                message: i18n('error_user_or_path_not_found'),
-                type: 'error',
-            });
+            // Not shared with this account: say so, and offer to ask the
+            // owner (Unify Works: see MODIFICATIONS.md).
+            UIWindowRequestAccess({ shared_path });
             return false;
         }
 

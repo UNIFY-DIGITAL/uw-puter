@@ -48,6 +48,8 @@ import UIWindowRecoverPassword from './UI/UIWindowRecoverPassword.js';
 import { PROCESS_RUNNING } from './definitions.js';
 import { isAttestedOrigin } from './helpers/attestedOrigin.js';
 import confirm_before_unload from './helpers/confirmBeforeUnload.js';
+import { clear_share_request_params, share_request_from } from './helpers/accessRequest.js';
+import { open_share_request } from './UI/UIWindowRequestAccess.js';
 import create_access_token from './helpers/createAccessToken.js';
 import create_gui_token from './helpers/createGuiToken.js';
 import {
@@ -110,6 +112,7 @@ import {
 } from './helpers/launcherRoutes.js';
 import { desktopViewApp, unavailableApps } from './helpers/appAccess.js';
 import { isDesktopViewPage, markDesktopView } from './UI/desktopView.js';
+import { appLandingHash } from './helpers/appLandingHash.js';
 
 /**
  * A share email names the account it went to. When another account is open,
@@ -263,6 +266,7 @@ const postAuthActions = async (action) => {
                 UIDesktop({ desktop_fsentry: desktop_fsentry });
             });
         }
+        open_share_request_from_link();
     }
     // -------------------------------------------------------------------------------------
     // Dashboard mode
@@ -323,6 +327,9 @@ const postAuthActions = async (action) => {
             // double-clicking it would — but the link picked both, so the user
             // is asked before the app is given the file.
             const fileLaunch = urlFileLaunchOptions(window.url_query_params.get('file'));
+            // The link's fragment goes to the app (see appLandingHash.js):
+            // read before the replaceState below drops it.
+            const url_hash = appLandingHash(window.location.hash);
             // The server titles /app/<name> pages after the app, so the
             // launch's lazy base-title capture would keep the app's name
             // forever — preset the title to fall back to when the app's
@@ -380,6 +387,7 @@ const postAuthActions = async (action) => {
                     maximized: true,
                     params: app_query_params,
                     readURL: window.url_query_params.get('readURL'),
+                    url_hash,
                     ...fileLaunch,
                     ...(app_obj ? { app_obj } : {}),
                     ...(posargs ? {
@@ -397,6 +405,7 @@ const postAuthActions = async (action) => {
                 });
             })();
         }
+        open_share_request_from_link();
     }
     // -------------------------------------------------------------------------------------
     // If embedded in a popup, send the token to the opener and close the popup
@@ -1209,6 +1218,18 @@ if (jQuery) {
             };
         }
     }
+}
+
+/**
+ * An owner's answer to a request for access (`?share-request=<uid>&share-with=
+ * <username>`, from the request's message): the item's Share dialog with the
+ * person who asked filled in. Modified by Unify Works (see MODIFICATIONS.md).
+ */
+function open_share_request_from_link () {
+    const request = share_request_from(new URLSearchParams(window.location.search));
+    if ( ! request || window.user?.is_temp ) return;
+    clear_share_request_params();
+    open_share_request(request).catch(() => {});
 }
 
 /**

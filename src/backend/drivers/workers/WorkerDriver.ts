@@ -44,6 +44,7 @@ import { BoundedTtlMap } from '../../util/boundedTtlMap.js';
 import { awaitLater } from '../../util/concurrency.js';
 import { isUniqueViolation } from '../../util/dbError.js';
 import { loadFileInput } from '../util/fileInput.js';
+import { workerPublicUrl } from './workerHost.js';
 import {
     normalizeLimit,
     normalizeOffset,
@@ -271,7 +272,8 @@ export function getWorkerPreamble(runtime: WorkerRuntime = 'router'): string {
  * `workers.puter.<name>` ties the worker to its source file.
  *
  * Config: `config.workers.{XAUTHKEY, ACCOUNTID, namespace?,
- * internetExposedUrl?, loggingUrl?}`.
+ * internetExposedUrl?, loggingUrl?}`, or `{localServer, domain?}` to run them
+ * on this server (Unify Works: `domain`, see MODIFICATIONS.md).
  */
 export class WorkerDriver extends PuterDriver {
     readonly driverInterface = 'workers';
@@ -873,7 +875,7 @@ export class WorkerDriver extends PuterDriver {
                     : undefined;
             return {
                 name,
-                url: `https://${name}.puter.work`,
+                url: workerPublicUrl(this.config, name),
                 file_path,
                 file_uid,
                 app_uid: loadedApp?.uid ?? null,

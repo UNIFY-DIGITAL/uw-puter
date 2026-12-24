@@ -20,6 +20,7 @@
 /* eslint-disable no-invalid-this */
 /* eslint-disable @stylistic/quotes */
 import { createUploadThumbnailGenerator } from '../../services/pdfThumbnails/index.js';
+import UIWindowRequestAccess from '../UIWindowRequestAccess.js';
 import path from '../../lib/path.js';
 import open_item from '../../helpers/openItem.js';
 import UIContextMenu from '../UIContextMenu.js';
@@ -5822,6 +5823,10 @@ const TabFiles = {
         const found = await Promise.all(
             missing.map((shared_path) => resolve_shared_item(window.puter.fs, shared_path)),
         );
+        // A link to something not shared with this account: say so, and
+        // offer to ask the owner (Unify Works: see MODIFICATIONS.md).
+        const refused = missing.find((shared_path, i) => ! found[i]);
+        if ( refused ) UIWindowRequestAccess({ shared_path: refused });
         for ( const stat of found ) {
             if ( ! stat || listed.has(String(stat.uid).toLowerCase()) ) continue;
             // The path a stranger is handed is the masked form, which names
